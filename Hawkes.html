@@ -20,6 +20,8 @@
   --good: #3E8654;
   --warn: #B87D2A;
   --crit: #C44B2F;
+  --bound: #7B5A8E;
+  --bound-dim: rgba(123,90,142,0.25);
   --font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
   --font-mono: 'DM Mono', 'SF Mono', 'Consolas', monospace;
 }
@@ -43,6 +45,8 @@
     --good: #5CB86E;
     --warn: #D4A03C;
     --crit: #E07A56;
+    --bound: #B88EC8;
+    --bound-dim: rgba(184,142,200,0.22);
   }
 }
 
@@ -64,6 +68,8 @@
   --good: #5CB86E;
   --warn: #D4A03C;
   --crit: #E07A56;
+  --bound: #B88EC8;
+  --bound-dim: rgba(184,142,200,0.22);
 }
 
 body {
@@ -269,6 +275,11 @@ input[type="range"]:focus-visible {
 
 .swatch.tick { width: 2px; height: 10px; border-radius: 1px; }
 
+.swatch.step {
+  background: repeating-linear-gradient(90deg, var(--bound) 0 3px, transparent 3px 5px);
+  height: 2px;
+}
+
 .formula-row {
   font-family: var(--font-mono);
   font-size: 12px;
@@ -356,6 +367,7 @@ input[type="range"]:focus-visible {
     <div class="leg"><span class="swatch" style="background:var(--intensity)"></span>&lambda;(t)</div>
     <div class="leg"><span class="swatch dash"></span>&mu;</div>
     <div class="leg"><span class="swatch tick" style="background:var(--events-color)"></span>events</div>
+    <div class="leg"><span class="swatch step"></span>&Lambda;*</div>
   </div>
 </div>
 
@@ -379,6 +391,7 @@ function prng(seed) {
 function simulate(mu, alpha, beta, T, seed) {
   const rand = prng(seed);
   const events = [];
+  const bound = [0, mu];
   let t = 0, lambda = mu;
   const CAP = 12000;
 
@@ -393,9 +406,10 @@ function simulate(mu, alpha, beta, T, seed) {
     } else {
       lambda = lambda_s;
     }
+    bound.push(s, lambda);
     t = s;
   }
-  return events;
+  return { events, bound: new Float64Array(bound) };
 }
 
 /* Precompute post-jump excitation at each event */
@@ -421,6 +435,17 @@ function intensityAt(t, events, exc, mu, beta) {
   }
   if (events[lo] >= t) return mu;
   return mu + exc[lo] * Math.exp(-beta * (t - events[lo]));
+}
+
+/* Binary-search the bound step function at time t */
+function boundAt(t, bound) {
+  if (bound.length < 2) return 0;
+  let lo = 0, hi = (bound.length >> 1) - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (bound[mid * 2] <= t) lo = mid; else hi = mid - 1;
+  }
+  return bound[lo * 2 + 1];
 }
 
 /* Build dense path for canvas drawing (flat Float64Array: t0,l0,t1,l1,...) */
@@ -496,12 +521,13 @@ function setupCanvases() {
 }
 
 /* ── Main draw ── */
-function draw(path, events, mu, T) {
+function draw(path, events, mu, T, bound) {
   const ctx = chartCtx;
   ctx.clearRect(0, 0, W, H);
 
   maxLam = 0;
   for (let i = 1; i < path.length; i += 2) if (path[i] > maxLam) maxLam = path[i];
+  if (bound) for (let i = 1; i < bound.length; i += 2) if (bound[i] > maxLam) maxLam = bound[i];
   maxLam = Math.max(maxLam * 1.12, mu * 2);
 
   const x = t => PAD.l + (t / T) * plotW;
@@ -565,6 +591,23 @@ function draw(path, events, mu, T) {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText('μ', PAD.l + plotW + 5, y(mu));
+
+  /* Lambda* step function */
+  if (bound && bound.length >= 4) {
+    const colBound = css('--bound');
+    ctx.setLineDash([3, 2]);
+    ctx.strokeStyle = colBound;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x(bound[0]), y(bound[1]));
+    for (let i = 2; i < bound.length; i += 2) {
+      ctx.lineTo(x(bound[i]), y(bound[i - 1]));
+      ctx.lineTo(x(bound[i]), y(bound[i + 1]));
+    }
+    ctx.lineTo(x(T), y(bound[bound.length - 1]));
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
 
   /* Area fill */
   ctx.beginPath();
@@ -639,9 +682,12 @@ function drawOverlay(mouseX) {
   tip.hidden = false;
   const colSec = css('--text-sec');
   const colInt = css('--intensity');
+  const bv = state.bound ? boundAt(t, state.bound) : null;
+  const colBound = css('--bound');
   tip.innerHTML =
     '<span style="color:' + colSec + '">t</span> ' + t.toFixed(2) +
-    ' <span style="color:' + colInt + '">λ</span> ' + lam.toFixed(3);
+    ' <span style="color:' + colInt + '">λ</span> ' + lam.toFixed(3) +
+    (bv != null ? ' <span style="color:' + colBound + '">Λ*</span> ' + bv.toFixed(3) : '');
 
   let tx = mouseX + 12, ty = dotY - 26;
   if (tx + 150 > W) tx = mouseX - 150;
@@ -661,15 +707,17 @@ function clearOverlay() {
 const state = {
   mu: 1.0, alpha: 0.8, beta: 1.5, T: 100,
   seed: Math.floor(Math.random() * 100000),
-  events: [], exc: null, path: null
+  events: [], exc: null, path: null, bound: null
 };
 
 function run() {
-  state.events = simulate(state.mu, state.alpha, state.beta, state.T, state.seed);
+  const result = simulate(state.mu, state.alpha, state.beta, state.T, state.seed);
+  state.events = result.events;
+  state.bound = result.bound;
   state.exc = buildExcitations(state.events, state.alpha, state.beta);
   state.path = buildPath(state.events, state.exc, state.mu, state.beta, state.T);
   setupCanvases();
-  draw(state.path, state.events, state.mu, state.T);
+  draw(state.path, state.events, state.mu, state.T, state.bound);
   updateStats();
 }
 
@@ -746,7 +794,7 @@ new ResizeObserver(() => {
 }).observe(wrap);
 
 /* Theme changes */
-function redraw() { if (state.path) draw(state.path, state.events, state.mu, state.T); }
+function redraw() { if (state.path) draw(state.path, state.events, state.mu, state.T, state.bound); }
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
 new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 

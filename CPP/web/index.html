@@ -20,6 +20,8 @@
   --good: #3E8654;
   --warn: #B87D2A;
   --crit: #C44B2F;
+  --bound: #9B6AAC;
+  --bound-dim: rgba(155,106,172,0.18);
   --cursor: rgba(44,40,36,0.25);
   --font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
   --font-mono: 'DM Mono', 'SF Mono', 'Consolas', monospace;
@@ -44,6 +46,8 @@
     --good: #5CB86E;
     --warn: #D4A03C;
     --crit: #E07A56;
+    --bound: #B88EC8;
+    --bound-dim: rgba(184,142,200,0.2);
     --cursor: rgba(221,217,212,0.2);
   }
 }
@@ -66,6 +70,8 @@
   --good: #5CB86E;
   --warn: #D4A03C;
   --crit: #E07A56;
+  --bound: #B88EC8;
+  --bound-dim: rgba(184,142,200,0.2);
   --cursor: rgba(221,217,212,0.2);
 }
 
@@ -271,6 +277,7 @@ input[type="range"]:focus-visible {
   height: 2px;
 }
 
+.swatch.step { height: 2px; border-top: 1.5px solid var(--bound); background: none; }
 .swatch.tick { width: 2px; height: 10px; border-radius: 1px; }
 
 .formula-row {
@@ -364,6 +371,7 @@ input[type="range"]:focus-visible {
   </div>
   <div class="legend">
     <div class="leg"><span class="swatch" style="background:var(--intensity)"></span>&lambda;(t)</div>
+    <div class="leg"><span class="swatch step" style="background:var(--bound)"></span>&Lambda;*</div>
     <div class="leg"><span class="swatch dash"></span>&mu;</div>
     <div class="leg"><span class="swatch tick" style="background:var(--events-color)"></span>events</div>
   </div>
@@ -448,9 +456,10 @@ let W, H, plotW, plotH, xFn, yFn, maxLam;
 function setupCanvases() {
   chartCanvas = document.getElementById('chart');
   overlayCanvas = document.getElementById('overlay');
-  const rect = chartCanvas.getBoundingClientRect();
+  const wrap = document.getElementById('chart-wrap');
+  const rect = wrap.getBoundingClientRect();
   const dpr = window.devicePixelRatio || 1;
-  W = rect.width; H = rect.height;
+  W = rect.width; H = 320;
   for (const c of [chartCanvas, overlayCanvas]) {
     c.width = W * dpr; c.height = H * dpr;
     c.style.width = W + 'px'; c.style.height = H + 'px';
@@ -479,6 +488,8 @@ function drawFrame(path, events, mu, T, revealT) {
   const colFill    = css('--intensity-fill');
   const colEv      = css('--events-dim');
   const colMu      = css('--mu-color');
+  const colBound   = css('--bound');
+  const colBoundDim = css('--bound-dim');
   const colBorder  = css('--border');
   const colCursor  = css('--cursor');
 
@@ -555,6 +566,29 @@ function drawFrame(path, events, mu, T, revealT) {
     ctx.stroke();
   }
 
+  /* Lambda* step function (thinning bound) */
+  const bound = state.bound;
+  if (bound && bound.length >= 4) {
+    ctx.beginPath();
+    let prevY = y(bound[1]);
+    ctx.moveTo(x(bound[0]), prevY);
+    for (let i = 2; i < bound.length; i += 2) {
+      if (bound[i] > revealT) {
+        ctx.lineTo(x(revealT), prevY);
+        break;
+      }
+      ctx.lineTo(x(bound[i]), prevY);
+      prevY = y(bound[i + 1]);
+      ctx.lineTo(x(bound[i]), prevY);
+      if (i + 2 >= bound.length) ctx.lineTo(x(Math.min(revealT, T)), prevY);
+    }
+    ctx.strokeStyle = colBound;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 2]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
   /* Event rug (only revealed events) */
   const rugTop = PAD.t + plotH + 3;
   const rugBot = rugTop + RUG_H - 5;
@@ -585,6 +619,18 @@ function drawFrame(path, events, mu, T, revealT) {
   ctx.lineTo(PAD.l + 0.5, PAD.t + plotH + 0.5);
   ctx.lineTo(PAD.l + plotW, PAD.t + plotH + 0.5);
   ctx.stroke();
+}
+
+/* Look up Lambda* bound at time t */
+function boundAt(t) {
+  const b = state.bound;
+  if (!b) return state.mu;
+  let val = b[1];
+  for (let i = 2; i < b.length; i += 2) {
+    if (b[i] <= t) val = b[i + 1];
+    else break;
+  }
+  return val;
 }
 
 /* ── Overlay (crosshair + tooltip) ── */
@@ -620,9 +666,10 @@ function drawOverlay(mouseX) {
   tip.hidden = false;
   tip.innerHTML =
     '<span style="color:' + css('--text-sec') + '">t</span> ' + t.toFixed(2) +
-    ' <span style="color:' + css('--intensity') + '">λ</span> ' + lam.toFixed(3);
+    ' <span style="color:' + css('--intensity') + '">λ</span> ' + lam.toFixed(3) +
+    ' <span style="color:' + css('--bound') + '">Λ*</span> ' + boundAt(t).toFixed(3);
   let tx = mouseX + 12, ty = dotY - 26;
-  if (tx + 150 > W) tx = mouseX - 150;
+  if (tx + 200 > W) tx = mouseX - 200;
   if (ty < 4) ty = dotY + 12;
   tip.style.left = tx + 'px';
   tip.style.top = ty + 'px';
@@ -639,7 +686,7 @@ function clearOverlay() {
 const state = {
   mu: 1.0, alpha: 0.8, beta: 1.5, T: 100,
   seed: Math.floor(Math.random() * 100000),
-  events: [], exc: null, path: null,
+  events: [], exc: null, path: null, bound: null,
   animDone: false, animId: null
 };
 
@@ -652,21 +699,27 @@ function run() {
   state.animDone = false;
   clearOverlay();
 
-  // Call compiled C++ via WASM
-  const n = Module._hawkes_simulate(state.mu, state.alpha, state.beta, state.T, state.seed);
-  const ptr = Module._hawkes_get_events();
-  // Copy from WASM heap — access the live buffer (may shift on memory growth)
+  // Call compiled C++ via WASM (full path: captures Lambda* bound)
+  const n = Module._hawkes_simulate_full(state.mu, state.alpha, state.beta, state.T, state.seed);
   const buf = Module.HEAPF64 ? Module.HEAPF64.buffer : Module.asm.memory.buffer;
-  state.events = new Float64Array(new Float64Array(buf, ptr, n));
+
+  const evPtr = Module._hawkes_get_events();
+  state.events = new Float64Array(new Float64Array(buf, evPtr, n));
+
+  const boundLen = Module._hawkes_get_bound_len();
+  const boundPtr = Module._hawkes_get_bound();
+  state.bound = new Float64Array(new Float64Array(buf, boundPtr, boundLen));
 
   // Build intensity data in JS
   state.exc = buildExcitations(state.events, state.alpha, state.beta);
   state.path = buildPath(state.events, state.exc, state.mu, state.beta, state.T);
 
-  // Precompute maxLambda so the y-scale stays fixed during animation
+  // Precompute maxLambda — include bound values for y-scale
   maxLam = 0;
   for (let i = 1; i < state.path.length; i += 2)
     if (state.path[i] > maxLam) maxLam = state.path[i];
+  for (let i = 1; i < state.bound.length; i += 2)
+    if (state.bound[i] > maxLam) maxLam = state.bound[i];
   maxLam = Math.max(maxLam * 1.12, state.mu * 2);
 
   setupCanvases();
