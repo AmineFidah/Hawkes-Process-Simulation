@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "hawkes-web",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8234", "--directory", "web"],
+      "port": 8234
+    }
+  ]
+}
