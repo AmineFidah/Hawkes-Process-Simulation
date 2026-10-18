@@ -150,6 +150,72 @@
 	than as an instantaneous rate computation, and derived there from the
 	Doob--Meyer decomposition of $N$ as a submartingale.
 	
+	\section{The exponential-kernel Hawkes process}
+	
+	\subsection{Definition}
+	
+	The (univariate) Hawkes process with exponential kernel has conditional
+	intensity
+	\begin{equation}
+		\lambda(t) = \mu + \sum_{t_i < t} \alpha\, e^{-\beta(t-t_i)},
+		\qquad \mu > 0,\ \alpha \ge 0,\ \beta > 0,
+		\label{eq:hawkes-intensity}
+	\end{equation}
+	where the sum runs over all events strictly before $t$. Stationarity
+	($\mathbb{E}[\lambda(t)] < \infty$ as $t\to\infty$) requires the branching
+	ratio $n := \alpha/\beta$ to satisfy $n < 1$.
+	
+	\subsection{Left- and right-limits, and the jump relation}
+	
+	Because \eqref{eq:hawkes-intensity} sums over events \emph{strictly before}
+	$t$, $\lambda$ is left-continuous with right limits: at an event time $t_k$,
+	\begin{equation}
+		\lambda(t_k^-) := \lim_{t \uparrow t_k} \lambda(t)
+		\quad \text{is the value used in \eqref{eq:hawkes-intensity} itself (the predictable value)},
+	\end{equation}
+	\begin{equation}
+		\lambda(t_k^+) := \lim_{t \downarrow t_k} \lambda(t)
+		\quad \text{is the value immediately after the event at } t_k.
+	\end{equation}
+	
+	\begin{proposition}[Jump relation]
+		\label{prop:jump}
+		At every event time $t_k$,
+		\begin{equation}
+			\lambda(t_k^+) = \lambda(t_k^-) + \alpha.
+			\label{eq:jump-relation}
+		\end{equation}
+	\end{proposition}
+	
+	\begin{proof}
+		Fix $t_k$ and let $t \downarrow t_k$. Every term in the sum
+		\eqref{eq:hawkes-intensity} indexed by an event $t_i < t_k$ is continuous at
+		$t = t_k$ (it is $\alpha e^{-\beta(t-t_i)}$, continuous in $t$), so those
+		terms contribute $\sum_{t_i < t_k} \alpha e^{-\beta(t_k - t_i)} = \lambda(t_k^-)$
+		to the limit from the right, unchanged. The only difference between the sum
+		defining $\lambda(t^-_k)$ and the sum defining $\lambda(t_k^+)$ is that the
+		latter additionally includes the event at $t_k$ itself, since for $t > t_k$
+		the condition $t_i < t$ in \eqref{eq:hawkes-intensity} is satisfied by
+		$t_i = t_k$. That single extra term, evaluated at $t \downarrow t_k$, is
+		\begin{equation}
+			\alpha\, e^{-\beta(t - t_k)} \;\xrightarrow{t \downarrow t_k}\; \alpha\, e^{0} = \alpha.
+		\end{equation}
+		Summing the unchanged terms and this new one gives
+		$\lambda(t_k^+) = \lambda(t_k^-) + \alpha$.
+	\end{proof}
+	
+	\subsection{Decay between events}
+	
+	Between consecutive events, no new term enters the sum, so $\lambda$ evolves
+	deterministically. For $t \in (t_k, t_{k+1}]$,
+	\begin{equation}
+		\lambda(t) = \mu + (\lambda(t_k^+) - \mu)\, e^{-\beta(t - t_k)},
+		\label{eq:decay}
+	\end{equation}
+	which follows directly from \eqref{eq:hawkes-intensity}: every term present
+	at $t_k^+$ decays at the common rate $\beta$, and no term is added until the
+	next event. .
+	
 	\section{The algorithm}
 	
 	Ogata's Algorithm 2 \cite{ogata1981}, specialized to the exponential kernel
@@ -182,10 +248,12 @@
 	Two features of this statement are worth flagging against the general theory
 	of Sections 2--3. First, $M = \lambda^+$ is a particular, convenient choice of
 	dominating bound rather than the only valid one: any $M \ge \sup_{u\in[t,s)}
-	\lambda(u)$ works, with only the acceptance rate $\lambda(s^-)/M$ being pertinent here as it modulates how tight the prospection of candidate points is (The closer we are the better). $M=\lambda^+$ is tight here specifically because
-	the exponential kernel is non-increasing between jumps, so the value right
-	after the last event dominates everything until the next one.
-	Second, the accept/reject test $U_2 M \le \lambda(s^-)$ is
+	\lambda(u)$ works, with only the acceptance rate $\lambda(s^-)/M$ being
+	pertinent here as it modulates how tight the prospection of candidate points
+	is (the closer we are the better). $M=\lambda^+$ is tight here specifically
+	because the exponential kernel is non-increasing between jumps, so the value
+	right after the last event dominates everything until the next one. Second,
+	the accept/reject test $U_2 M \le \lambda(s^-)$ is
 	exactly the coin $\xi_t$ from \eqref{eq:coin-def}, and the bound update
 	following acceptance versus rejection ($+\alpha$ or not) is exactly the
 	distinction the proof in Section 2.2 abstracts away: an accepted candidate

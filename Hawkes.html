@@ -1,0 +1,755 @@
+<title>Hawkes Simulator</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=DM+Sans:wght@400;500;600&display=swap">
+
+<style>
+:root {
+  --bg: #F4F2ED;
+  --surface: #FAF9F7;
+  --border: #D8D4CD;
+  --text: #2C2824;
+  --text-sec: #6B6560;
+  --text-muted: #9A958E;
+  --grid: rgba(0,0,0,0.04);
+  --intensity: #2068A0;
+  --intensity-fill: rgba(32,104,160,0.06);
+  --events-color: #C44B2F;
+  --events-dim: rgba(196,75,47,0.18);
+  --mu-color: #6B8F5E;
+  --mu-dim: rgba(107,143,94,0.35);
+  --control-bg: #EDEBE6;
+  --good: #3E8654;
+  --warn: #B87D2A;
+  --crit: #C44B2F;
+  --font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'DM Mono', 'SF Mono', 'Consolas', monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #191C22;
+    --surface: #21252D;
+    --border: #32373F;
+    --text: #DDD9D4;
+    --text-sec: #9A958E;
+    --text-muted: #5C5752;
+    --grid: rgba(255,255,255,0.04);
+    --intensity: #5AACE0;
+    --intensity-fill: rgba(90,172,224,0.07);
+    --events-color: #E07A56;
+    --events-dim: rgba(224,122,86,0.22);
+    --mu-color: #8AB87A;
+    --mu-dim: rgba(138,184,122,0.3);
+    --control-bg: #282C34;
+    --good: #5CB86E;
+    --warn: #D4A03C;
+    --crit: #E07A56;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #191C22;
+  --surface: #21252D;
+  --border: #32373F;
+  --text: #DDD9D4;
+  --text-sec: #9A958E;
+  --text-muted: #5C5752;
+  --grid: rgba(255,255,255,0.04);
+  --intensity: #5AACE0;
+  --intensity-fill: rgba(90,172,224,0.07);
+  --events-color: #E07A56;
+  --events-dim: rgba(224,122,86,0.22);
+  --mu-color: #8AB87A;
+  --mu-dim: rgba(138,184,122,0.3);
+  --control-bg: #282C34;
+  --good: #5CB86E;
+  --warn: #D4A03C;
+  --crit: #E07A56;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 28px 24px;
+}
+
+header { margin-bottom: 24px; }
+
+h1 {
+  font-family: var(--font-mono);
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.sub {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--text-muted);
+  margin-top: 3px;
+  letter-spacing: 0.015em;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px 18px;
+  margin-bottom: 18px;
+}
+
+.param { display: flex; flex-direction: column; gap: 5px; }
+
+.param-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.param-name {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-sec);
+}
+
+.param-val {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 3px;
+  background: var(--border);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 13px; height: 13px;
+  border-radius: 50%;
+  background: var(--intensity);
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+  cursor: pointer;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 13px; height: 13px;
+  border-radius: 50%;
+  background: var(--intensity);
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+  cursor: pointer;
+  border: none;
+}
+
+input[type="range"]:focus-visible {
+  outline: 2px solid var(--intensity);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.btn {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+  white-space: nowrap;
+}
+
+.btn:hover { background: var(--control-bg); border-color: var(--text-muted); }
+.btn:focus-visible { outline: 2px solid var(--intensity); outline-offset: 2px; }
+
+.seed-txt {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-wrap {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin-bottom: 14px;
+  overflow: hidden;
+}
+
+.chart-wrap canvas { display: block; width: 100%; }
+#chart { height: 320px; }
+#overlay { position: absolute; top: 0; left: 0; width: 100%; height: 320px; pointer-events: none; }
+
+.tip {
+  position: absolute;
+  pointer-events: none;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 3px 8px;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+  z-index: 2;
+}
+
+.info {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.stat { display: flex; flex-direction: column; gap: 1px; }
+
+.stat-lbl {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.stat-val {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-val.ok { color: var(--good); }
+.stat-val.near { color: var(--warn); }
+.stat-val.over { color: var(--crit); }
+
+.legend {
+  display: flex;
+  gap: 16px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+.leg {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-sec);
+}
+
+.swatch { width: 14px; height: 2.5px; border-radius: 1px; }
+
+.swatch.dash {
+  background: repeating-linear-gradient(90deg, var(--mu-color) 0 4px, transparent 4px 7px);
+  height: 2px;
+}
+
+.swatch.tick { width: 2px; height: 10px; border-radius: 1px; }
+
+.formula-row {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-style: italic;
+}
+
+.warn-msg {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--crit);
+  margin-left: auto;
+}
+</style>
+
+<header>
+  <h1>Hawkes Simulator</h1>
+  <div class="sub">Ogata thinning · exponential kernel</div>
+</header>
+
+<div class="controls">
+  <div class="param">
+    <div class="param-head">
+      <span class="param-name">&mu;</span>
+      <span class="param-val" id="v-mu">1.00</span>
+    </div>
+    <input type="range" id="r-mu" min="0.1" max="5" step="0.1" value="1">
+  </div>
+  <div class="param">
+    <div class="param-head">
+      <span class="param-name">&alpha;</span>
+      <span class="param-val" id="v-alpha">0.80</span>
+    </div>
+    <input type="range" id="r-alpha" min="0.05" max="5" step="0.05" value="0.8">
+  </div>
+  <div class="param">
+    <div class="param-head">
+      <span class="param-name">&beta;</span>
+      <span class="param-val" id="v-beta">1.50</span>
+    </div>
+    <input type="range" id="r-beta" min="0.1" max="10" step="0.1" value="1.5">
+  </div>
+  <div class="param">
+    <div class="param-head">
+      <span class="param-name">T</span>
+      <span class="param-val" id="v-T">100</span>
+    </div>
+    <input type="range" id="r-T" min="10" max="500" step="10" value="100">
+  </div>
+</div>
+
+<div class="bar">
+  <button class="btn" id="btn-sim">Resimulate</button>
+  <span class="seed-txt" id="seed-txt">seed 0</span>
+  <span class="warn-msg" id="warn-msg" hidden></span>
+</div>
+
+<div class="chart-wrap" id="chart-wrap">
+  <canvas id="chart"></canvas>
+  <canvas id="overlay"></canvas>
+  <div class="tip" id="tip" hidden></div>
+</div>
+
+<div class="info">
+  <div class="stat">
+    <span class="stat-lbl">Events</span>
+    <span class="stat-val" id="s-n">&mdash;</span>
+  </div>
+  <div class="stat">
+    <span class="stat-lbl">&alpha;/&beta;</span>
+    <span class="stat-val" id="s-ratio">&mdash;</span>
+  </div>
+  <div class="stat">
+    <span class="stat-lbl">E[&lambda;]</span>
+    <span class="stat-val" id="s-elambda">&mdash;</span>
+  </div>
+  <div class="stat">
+    <span class="stat-lbl">N / T</span>
+    <span class="stat-val" id="s-rate">&mdash;</span>
+  </div>
+  <div class="legend">
+    <div class="leg"><span class="swatch" style="background:var(--intensity)"></span>&lambda;(t)</div>
+    <div class="leg"><span class="swatch dash"></span>&mu;</div>
+    <div class="leg"><span class="swatch tick" style="background:var(--events-color)"></span>events</div>
+  </div>
+</div>
+
+<div class="formula-row">
+  &lambda;(t) = &mu; + &Sigma;<sub>t<sub>i</sub>&lt;t</sub> &alpha; · e<sup>&minus;&beta;(t&minus;t<sub>i</sub>)</sup>
+</div>
+
+<script>
+/* Seeded PRNG — mulberry32 */
+function prng(seed) {
+  return () => {
+    seed |= 0;
+    seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+/* Ogata thinning — direct port from C++ */
+function simulate(mu, alpha, beta, T, seed) {
+  const rand = prng(seed);
+  const events = [];
+  let t = 0, lambda = mu;
+  const CAP = 12000;
+
+  while (events.length < CAP) {
+    const M = lambda;
+    const s = t - Math.log(rand()) / M;
+    if (s > T) break;
+    const lambda_s = mu + (lambda - mu) * Math.exp(-beta * (s - t));
+    if (rand() * M <= lambda_s) {
+      events.push(s);
+      lambda = lambda_s + alpha;
+    } else {
+      lambda = lambda_s;
+    }
+    t = s;
+  }
+  return events;
+}
+
+/* Precompute post-jump excitation at each event */
+function buildExcitations(events, alpha, beta) {
+  const exc = new Float64Array(events.length);
+  let e = 0;
+  for (let i = 0; i < events.length; i++) {
+    const dt = events[i] - (i > 0 ? events[i - 1] : 0);
+    e = e * Math.exp(-beta * dt) + alpha;
+    exc[i] = e;
+  }
+  return exc;
+}
+
+/* Intensity at arbitrary time t (binary-searched) */
+function intensityAt(t, events, exc, mu, beta) {
+  if (events.length === 0 || t <= events[0]) return mu;
+  let lo = 0, hi = events.length - 1;
+  if (t > events[hi]) return mu + exc[hi] * Math.exp(-beta * (t - events[hi]));
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (events[mid] < t) lo = mid; else hi = mid - 1;
+  }
+  if (events[lo] >= t) return mu;
+  return mu + exc[lo] * Math.exp(-beta * (t - events[lo]));
+}
+
+/* Build dense path for canvas drawing (flat Float64Array: t0,l0,t1,l1,...) */
+function buildPath(events, exc, mu, beta, T) {
+  const pts = [];
+  const SPU = 6;
+
+  for (let i = 0; i <= events.length; i++) {
+    const segStart = i === 0 ? 0 : events[i - 1];
+    const segEnd = i < events.length ? events[i] : T;
+    const segExc = i === 0 ? 0 : exc[i - 1];
+    const segLen = segEnd - segStart;
+    const n = Math.max(2, Math.ceil(segLen * SPU));
+
+    for (let j = (i === 0 ? 0 : 1); j <= n; j++) {
+      const t = segStart + segLen * (j / n);
+      pts.push(t, mu + segExc * Math.exp(-beta * (t - segStart)));
+    }
+    if (i < events.length) {
+      pts.push(segEnd, mu + exc[i]);
+    }
+  }
+  return new Float64Array(pts);
+}
+
+/* Nice tick generator */
+function niceTicks(lo, hi, count) {
+  count = count || 5;
+  const range = hi - lo;
+  if (range <= 0) return [0];
+  const rough = range / count;
+  const mag = Math.pow(10, Math.floor(Math.log10(rough)));
+  const r = rough / mag;
+  const step = r <= 1.5 ? mag : r <= 3.5 ? 2 * mag : r <= 7.5 ? 5 * mag : 10 * mag;
+  const ticks = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + step * 0.001; v += step)
+    ticks.push(+v.toFixed(10));
+  return ticks;
+}
+
+/* Read a CSS custom property */
+function css(prop) {
+  return getComputedStyle(document.documentElement).getPropertyValue(prop).trim();
+}
+
+/* ── Canvas setup ── */
+const PAD = { t: 18, r: 18, b: 38, l: 52 };
+const RUG_H = 16;
+let chartCanvas, overlayCanvas, chartCtx, overlayCtx;
+let W, H, plotW, plotH, xScale, yScale, maxLam;
+
+function setupCanvases() {
+  chartCanvas = document.getElementById('chart');
+  overlayCanvas = document.getElementById('overlay');
+  const rect = chartCanvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  W = rect.width;
+  H = rect.height;
+
+  for (const c of [chartCanvas, overlayCanvas]) {
+    c.width = W * dpr;
+    c.height = H * dpr;
+    c.style.width = W + 'px';
+    c.style.height = H + 'px';
+  }
+  chartCtx = chartCanvas.getContext('2d');
+  overlayCtx = overlayCanvas.getContext('2d');
+  chartCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  plotW = W - PAD.l - PAD.r;
+  plotH = H - PAD.t - PAD.b - RUG_H;
+}
+
+/* ── Main draw ── */
+function draw(path, events, mu, T) {
+  const ctx = chartCtx;
+  ctx.clearRect(0, 0, W, H);
+
+  maxLam = 0;
+  for (let i = 1; i < path.length; i += 2) if (path[i] > maxLam) maxLam = path[i];
+  maxLam = Math.max(maxLam * 1.12, mu * 2);
+
+  const x = t => PAD.l + (t / T) * plotW;
+  const y = l => PAD.t + plotH - (l / maxLam) * plotH;
+  xScale = x; yScale = y;
+
+  const colGrid     = css('--grid');
+  const colMuted    = css('--text-muted');
+  const colSec      = css('--text-sec');
+  const colInt      = css('--intensity');
+  const colFill     = css('--intensity-fill');
+  const colEv       = css('--events-dim');
+  const colMu       = css('--mu-color');
+  const colBorder   = css('--border');
+
+  /* Horizontal grid */
+  const yTicks = niceTicks(0, maxLam, 5);
+  ctx.strokeStyle = colGrid;
+  ctx.lineWidth = 1;
+  for (const v of yTicks) {
+    const yy = Math.round(y(v)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(PAD.l, yy); ctx.lineTo(PAD.l + plotW, yy); ctx.stroke();
+  }
+
+  /* Y tick labels */
+  ctx.font = '10.5px "DM Mono", monospace';
+  ctx.fillStyle = colMuted;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (const v of yTicks) ctx.fillText(v % 1 === 0 ? '' + v : v.toFixed(1), PAD.l - 8, y(v));
+
+  /* X tick labels */
+  const xTicks = niceTicks(0, T, Math.min(8, Math.floor(plotW / 65)));
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  for (const v of xTicks) ctx.fillText(v % 1 === 0 ? '' + v : v.toFixed(1), x(v), PAD.t + plotH + RUG_H + 5);
+
+  /* Axis labels */
+  ctx.fillStyle = colSec;
+  ctx.font = '11px "DM Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('t', PAD.l + plotW / 2, H - 3);
+
+  ctx.save();
+  ctx.translate(13, PAD.t + plotH / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('λ(t)', 0, 0);
+  ctx.restore();
+
+  /* μ baseline */
+  ctx.setLineDash([5, 3]);
+  ctx.strokeStyle = colMu;
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(PAD.l, y(mu)); ctx.lineTo(PAD.l + plotW, y(mu)); ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.font = '10px "DM Mono", monospace';
+  ctx.fillStyle = colMu;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('μ', PAD.l + plotW + 5, y(mu));
+
+  /* Area fill */
+  ctx.beginPath();
+  ctx.moveTo(x(path[0]), y(0));
+  for (let i = 0; i < path.length; i += 2) ctx.lineTo(x(path[i]), y(path[i + 1]));
+  ctx.lineTo(x(path[path.length - 2]), y(0));
+  ctx.closePath();
+  ctx.fillStyle = colFill;
+  ctx.fill();
+
+  /* Intensity line */
+  ctx.beginPath();
+  ctx.moveTo(x(path[0]), y(path[1]));
+  for (let i = 2; i < path.length; i += 2) ctx.lineTo(x(path[i]), y(path[i + 1]));
+  ctx.strokeStyle = colInt;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  /* Event rug */
+  const rugTop = PAD.t + plotH + 3;
+  const rugBot = rugTop + RUG_H - 5;
+  ctx.strokeStyle = colEv;
+  ctx.lineWidth = 1;
+  for (const te of events) {
+    const xx = Math.round(x(te)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(xx, rugTop); ctx.lineTo(xx, rugBot); ctx.stroke();
+  }
+
+  /* Plot border (left + bottom) */
+  ctx.strokeStyle = colBorder;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(PAD.l + 0.5, PAD.t);
+  ctx.lineTo(PAD.l + 0.5, PAD.t + plotH + 0.5);
+  ctx.lineTo(PAD.l + plotW, PAD.t + plotH + 0.5);
+  ctx.stroke();
+}
+
+/* ── Overlay (crosshair + tooltip) ── */
+function drawOverlay(mouseX) {
+  const dpr = window.devicePixelRatio || 1;
+  overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  overlayCtx.clearRect(0, 0, W, H);
+  const tip = document.getElementById('tip');
+
+  if (mouseX < PAD.l || mouseX > PAD.l + plotW) { tip.hidden = true; return; }
+
+  const t = ((mouseX - PAD.l) / plotW) * state.T;
+  const lam = intensityAt(t, state.events, state.exc, state.mu, state.beta);
+  const dotY = yScale(lam);
+
+  /* Crosshair line */
+  overlayCtx.setLineDash([3, 3]);
+  overlayCtx.strokeStyle = css('--text-muted');
+  overlayCtx.lineWidth = 0.7;
+  overlayCtx.beginPath();
+  overlayCtx.moveTo(mouseX, PAD.t);
+  overlayCtx.lineTo(mouseX, PAD.t + plotH);
+  overlayCtx.stroke();
+  overlayCtx.setLineDash([]);
+
+  /* Dot */
+  overlayCtx.beginPath();
+  overlayCtx.arc(mouseX, dotY, 3.5, 0, Math.PI * 2);
+  overlayCtx.fillStyle = css('--intensity');
+  overlayCtx.fill();
+  overlayCtx.strokeStyle = css('--surface');
+  overlayCtx.lineWidth = 1.5;
+  overlayCtx.stroke();
+
+  /* Tooltip */
+  tip.hidden = false;
+  const colSec = css('--text-sec');
+  const colInt = css('--intensity');
+  tip.innerHTML =
+    '<span style="color:' + colSec + '">t</span> ' + t.toFixed(2) +
+    ' <span style="color:' + colInt + '">λ</span> ' + lam.toFixed(3);
+
+  let tx = mouseX + 12, ty = dotY - 26;
+  if (tx + 150 > W) tx = mouseX - 150;
+  if (ty < 4) ty = dotY + 12;
+  tip.style.left = tx + 'px';
+  tip.style.top = ty + 'px';
+}
+
+function clearOverlay() {
+  const dpr = window.devicePixelRatio || 1;
+  overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  overlayCtx.clearRect(0, 0, W, H);
+  document.getElementById('tip').hidden = true;
+}
+
+/* ── App state ── */
+const state = {
+  mu: 1.0, alpha: 0.8, beta: 1.5, T: 100,
+  seed: Math.floor(Math.random() * 100000),
+  events: [], exc: null, path: null
+};
+
+function run() {
+  state.events = simulate(state.mu, state.alpha, state.beta, state.T, state.seed);
+  state.exc = buildExcitations(state.events, state.alpha, state.beta);
+  state.path = buildPath(state.events, state.exc, state.mu, state.beta, state.T);
+  setupCanvases();
+  draw(state.path, state.events, state.mu, state.T);
+  updateStats();
+}
+
+function updateStats() {
+  const n = state.events.length;
+  const ratio = state.alpha / state.beta;
+
+  document.getElementById('s-n').textContent = n;
+
+  const ratioEl = document.getElementById('s-ratio');
+  ratioEl.textContent = ratio.toFixed(3);
+  ratioEl.className = 'stat-val ' + (ratio >= 1 ? 'over' : ratio >= 0.7 ? 'near' : 'ok');
+
+  const elEl = document.getElementById('s-elambda');
+  elEl.textContent = ratio < 1 ? (state.mu / (1 - ratio)).toFixed(2) : '∞';
+
+  document.getElementById('s-rate').textContent = (n / state.T).toFixed(2);
+  document.getElementById('seed-txt').textContent = 'seed ' + state.seed;
+
+  const warn = document.getElementById('warn-msg');
+  if (n >= 12000) {
+    warn.hidden = false;
+    warn.textContent = 'capped at 12 000 events';
+  } else if (ratio >= 1) {
+    warn.hidden = false;
+    warn.textContent = 'supercritical (α ≥ β)';
+  } else {
+    warn.hidden = true;
+  }
+}
+
+/* ── Controls ── */
+function bindSlider(id, key, fmt) {
+  const slider = document.getElementById('r-' + id);
+  const display = document.getElementById('v-' + id);
+  slider.addEventListener('input', () => {
+    state[key] = parseFloat(slider.value);
+    display.textContent = fmt(state[key]);
+    run();
+  });
+}
+
+bindSlider('mu', 'mu', v => v.toFixed(2));
+bindSlider('alpha', 'alpha', v => v.toFixed(2));
+bindSlider('beta', 'beta', v => v.toFixed(2));
+bindSlider('T', 'T', v => '' + v);
+
+document.getElementById('btn-sim').addEventListener('click', () => {
+  state.seed = Math.floor(Math.random() * 100000);
+  run();
+});
+
+/* Mouse interaction */
+const wrap = document.getElementById('chart-wrap');
+let rafId = null;
+
+wrap.addEventListener('mousemove', e => {
+  const rect = chartCanvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = requestAnimationFrame(() => drawOverlay(mx));
+});
+
+wrap.addEventListener('mouseleave', () => {
+  if (rafId) cancelAnimationFrame(rafId);
+  clearOverlay();
+});
+
+/* Resize */
+let resizeTimer;
+new ResizeObserver(() => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { if (state.path) run(); }, 80);
+}).observe(wrap);
+
+/* Theme changes */
+function redraw() { if (state.path) draw(state.path, state.events, state.mu, state.T); }
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
+new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+/* Go */
+run();
+</script>
