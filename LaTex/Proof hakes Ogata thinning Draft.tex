@@ -1,0 +1,149 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage[margin=1in]{geometry}
+\usepackage{hyperref}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+
+\title{Simulation and Intuition Behind Ogata Thinning for Hawkes Processes}
+\author{Amine Fidah}
+\date{\today}
+
+\begin{document}
+	\maketitle
+	
+	\section*{Work in progress --- notes to self}
+	This document collects, in order, the derivations behind why Ogata thinning
+	produces a process with the correct conditional intensity. It is meant to be
+	expanded: worked examples,the
+	multivariate case and the independent coin toss on discrete intervals analogy should follow.
+	
+	\section{Setup: the intensity as a compensator}
+	
+	Let $(N_t)_{t\ge 0}$ be a point process adapted to a filtration
+	$(F_t)_{t\ge 0}$. The process $\lambda_t$ is called the \emph{intensity} of
+	$N$ precisely when it makes $N_t$ a submartingale with a particularly simple
+	compensator:
+	\begin{equation}
+		\lambda_t \text{ is the intensity of } N
+		\iff
+		N_t - \int_0^t \lambda_s\,ds \text{ is an } F_t\text{-martingale.}
+		\label{eq:intensity-def}
+	\end{equation}
+	
+	Writing the increment of $N$ over an infinitesimal slice as
+	\begin{equation}
+		dN_t = N_{t+dt} - N_t,
+		\label{eq:dN-def}
+	\end{equation}
+	the martingale property \eqref{eq:intensity-def} says
+	\begin{equation}
+		\mathbb{E}\!\left[N_{t+dt} - \int_0^{t+dt}\lambda_s\,ds \;\middle|\; F_{t^-}\right]
+		= N_t - \int_0^t \lambda_s\,ds,
+		\label{eq:martingale-step}
+	\end{equation}
+	which, after cancelling $N_t - \int_0^t \lambda_s\,ds$ from both sides and
+	using \eqref{eq:dN-def}, is equivalent to the familiar local statement
+	\begin{equation}
+		\mathbb{E}[dN_t \mid F_{t^-}] = \lambda_t\,dt.
+		\label{eq:local-intensity}
+	\end{equation}
+	
+	This is the single identity that any correct simulation method must reproduce:
+	whatever process of points a simulator outputs, it is a realization of
+	intensity $\lambda_t$ if and only if \eqref{eq:local-intensity} holds at every
+	$t$.
+	
+	\section{What thinning needs to prove}
+	
+	Let $\tilde N_t$ denote the \emph{kept} (thinned) process produced by an
+	algorithm that starts from a dominating candidate process $N_t^*$ of
+	intensity $\lambda_t^* \ge \lambda_t$ and discards some of its points. The
+	goal is:
+	\begin{equation}
+		\mathbb{E}[d\tilde N_t \mid F_{t^-}] = \lambda_t\,dt,
+		\label{eq:goal}
+	\end{equation}
+	i.e.\ that $\tilde N_t$ satisfies exactly the defining identity
+	\eqref{eq:local-intensity}, with $\lambda_t$ in place of $\lambda_t^*$.
+	
+	\subsection{Construction: two coins on the same slice}
+	
+	On each infinitesimal slice, run two independent sources of randomness: the
+	candidate indicator $dN_t^*$ (did a candidate point land here) and a keep/discard
+	coin $\xi_t \in \{0,1\}$, with
+	\begin{equation}
+		\mathbb{P}(\xi_t = 1 \mid F_{t^-},\, dN_t^* = 1) = \frac{\lambda_t}{\lambda_t^*}.
+		\label{eq:coin-def}
+	\end{equation}
+	The condition $\lambda_t \le \lambda_t^*$ is exactly what makes
+	\eqref{eq:coin-def} a valid probability: it is the statement that points can
+	only be \emph{deduced} (removed) from the candidate economy, never created,
+	so the rate being constructed can never exceed the rate it is drawn from.
+	
+	The kept process is then
+	\begin{equation}
+		d\tilde N_t = dN_t^* \cdot \xi_t.
+		\label{eq:kept-def}
+	\end{equation}
+	
+	\subsection{Proof of the pointwise identity}
+	
+	By the tower property,
+	\begin{equation}
+		\mathbb{E}[d\tilde N_t \mid F_{t^-}]
+		= \mathbb{E}\big[\, \mathbb{E}[dN_t^* \cdot \xi_t \mid F_{t^-},\, dN_t^*]
+		\;\big|\; F_{t^-} \,\big].
+		\label{eq:tower}
+	\end{equation}
+	Factoring out $dN_t^*$ (which is $\{F_{t^-}, dN_t^*\}$-measurable), resolving
+	the $\xi_t$ term via \eqref{eq:coin-def}, and using
+	$\mathbb{E}[dN_t^* \mid F_{t^-}] = \lambda_t^*\,dt$ (the defining property of
+	$\lambda_t^*$ as the intensity of $N^*$), we obtain
+	\begin{equation}
+		\mathbb{E}[d\tilde N_t \mid F_{t^-}]
+		= \lambda_t^*\,dt \cdot \frac{\lambda_t}{\lambda_t^*}
+		= \lambda_t\,dt,
+		\label{eq:result}
+	\end{equation}
+	which is exactly \eqref{eq:goal}.
+	
+	\begin{remark}
+		\begin{itemize}
+			\item $\xi_t$ depends on nothing beyond $(F_{t^-}, dN_t^*)$ --- i.e.\
+			\eqref{eq:coin-def} is the \emph{entire} law of $\xi_t$
+			\item the coins $\xi_t$ at distinct candidate times to be mutually
+			independent, and independent of $N^*$ beyond what $F_{t^-}$ already
+			captures.
+		\end{itemize}
+	\end{remark}
+	
+	\section{Ogata's (1981) statement}
+	
+	Ogata \cite{ogata1981} considers a point process $(N, F, P)$ on a fixed
+	interval $(0, T]$ with $F$-predictable intensity $\lambda_t$. He supposes one
+	can construct, pathwise, a positive, piecewise-constant, $F$-predictable
+	process $\lambda_t^*$ satisfying $\lambda_t \le \lambda_t^*$ almost surely for
+	all $t \in (0,T]$; such a $\lambda_t^*$ can serve as the intensity of a
+	dominating, locally homogeneous Poisson process $(N^*, F, P)$, piecewise
+	constant in rate and changing according to the past.
+	
+	His main construction (stated as a generalization of the Lewis--Shedler
+	thinning result for inhomogeneous Poisson processes) is: take the points
+	$t_1^* < t_2^* < \cdots < t_{N_T^*}^*$ of $N^*$ on $(0,T]$, and independently
+	discard each point $t_j^*$ with probability $1 - \lambda_{t_j^*}/\lambda_{t_j^*}^*$.
+	The surviving points then form a point process with exactly the conditional
+	intensity $\lambda_t$ on $(0,T]$ --- i.e.\ a realization of $N$ itself. This is
+	precisely the identity proved in Section 2 above, stated path-by-path rather
+	than as an instantaneous rate computation, and derived there from the
+	Doob--Meyer decomposition of $N$ as a submartingale.
+	
+	\begin{thebibliography}{9}
+		\bibitem{ogata1981}
+		Y.~Ogata, ``On Lewis' simulation method for point processes,''
+		\emph{IEEE Transactions on Information Theory}, vol.~IT-27, no.~1,
+		pp.~23--31, Jan.\ 1981.
+	\end{thebibliography}
+	
+\end{document}
