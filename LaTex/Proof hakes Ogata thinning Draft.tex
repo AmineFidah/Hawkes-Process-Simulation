@@ -2,6 +2,8 @@
 \usepackage{amsmath, amssymb, amsthm}
 \usepackage[margin=1in]{geometry}
 \usepackage{hyperref}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
 
 \newtheorem{proposition}{Proposition}
 \newtheorem{remark}{Remark}
@@ -16,8 +18,8 @@
 	\section*{Work in progress --- notes to self}
 	This document collects, in order, the derivations behind why Ogata thinning
 	produces a process with the correct conditional intensity. It is meant to be
-	expanded: worked examples,the
-	multivariate case and the independent coin toss on discrete intervals analogy should follow.
+	expanded: worked examples, the exponential-kernel specialization, and the
+	multivariate case should follow.
 	
 	\section{Setup: the intensity as a compensator}
 	
@@ -109,14 +111,23 @@
 	\end{equation}
 	which is exactly \eqref{eq:goal}.
 	
-	\begin{remark}
+	\begin{remark}[What this computation does, and does not, establish]
+		Equation \eqref{eq:result} verifies the correct \emph{instantaneous} rate at
+		a single, arbitrary $t$. It does not by itself guarantee that $\tilde N$ is
+		\emph{the} process with intensity $\lambda$ on the whole interval $(0,T]$:
+		that stronger conclusion additionally requires
 		\begin{itemize}
-			\item $\xi_t$ depends on nothing beyond $(F_{t^-}, dN_t^*)$ --- i.e.\
-			\eqref{eq:coin-def} is the \emph{entire} law of $\xi_t$
+			\item $\xi_t$ to depend on nothing beyond $(F_{t^-}, dN_t^*)$ --- i.e.\
+			\eqref{eq:coin-def} is the \emph{entire} law of $\xi_t$, not merely one
+			constraint on it;
 			\item the coins $\xi_t$ at distinct candidate times to be mutually
 			independent, and independent of $N^*$ beyond what $F_{t^-}$ already
 			captures.
 		\end{itemize}
+		Only with both of these does the pointwise identity \eqref{eq:result},
+		holding simultaneously at every $t$, pin down the full path law of
+		$\tilde N$ as that of the point process with intensity $\lambda$, via the
+		uniqueness of the predictable compensator.
 	\end{remark}
 	
 	\section{Ogata's (1981) statement}
@@ -138,6 +149,48 @@
 	precisely the identity proved in Section 2 above, stated path-by-path rather
 	than as an instantaneous rate computation, and derived there from the
 	Doob--Meyer decomposition of $N$ as a submartingale.
+	
+	\section{The algorithm}
+	
+	Ogata's Algorithm 2 \cite{ogata1981}, specialized to the exponential kernel
+	$\phi(u) = \alpha e^{-\beta u}$ and written with the notation of the previous
+	sections rather than his original flowchart indices.
+	
+	\begin{algorithm}[h]
+		\caption{Ogata thinning for the exponential-kernel Hawkes process}
+		\begin{algorithmic}[1]
+			\Require $\mu, \alpha, \beta, T$
+			\Ensure event times $t_1 < t_2 < \dots$
+			\State $t \gets 0$, \quad $\lambda^+ \gets \mu$
+			\Repeat
+			\State $M \gets \lambda^+$ \Comment{bound: valid until the next event, since $\lambda$ only decays in between}
+			\State $U_1 \sim \mathcal{U}(0,1)$, \quad $s \gets t - \dfrac{\ln U_1}{M}$ \Comment{candidate: $s = t + \mathrm{Exp}(M)$}
+			\If{$s > T$} \textbf{stop} \EndIf
+			\State $\lambda(s^-) \gets \mu + (\lambda^+ - \mu)\,e^{-\beta(s-t)}$ \Comment{decay from $t$ to $s$}
+			\State $U_2 \sim \mathcal{U}(0,1)$
+			\If{$U_2 M \le \lambda(s^-)$}
+			\State record $s$ as an event
+			\State $\lambda^+ \gets \lambda(s^-) + \alpha$ \Comment{jump}
+			\Else
+			\State $\lambda^+ \gets \lambda(s^-)$ \Comment{no jump, just decayed}
+			\EndIf
+			\State $t \gets s$ \Comment{advance either way}
+			\Until{stopped}
+		\end{algorithmic}
+	\end{algorithm}
+	
+	Two features of this statement are worth flagging against the general theory
+	of Sections 2--3. First, $M = \lambda^+$ is a particular, convenient choice of
+	dominating bound rather than the only valid one: any $M \ge \sup_{u\in[t,s)}
+	\lambda(u)$ works, with only the acceptance rate $\lambda(s^-)/M$ being pertinent here as it modulates how tight the prospection of candidate points is (The closer we are the better). $M=\lambda^+$ is tight here specifically because
+	the exponential kernel is non-increasing between jumps, so the value right
+	after the last event dominates everything until the next one.
+	Second, the accept/reject test $U_2 M \le \lambda(s^-)$ is
+	exactly the coin $\xi_t$ from \eqref{eq:coin-def}, and the bound update
+	following acceptance versus rejection ($+\alpha$ or not) is exactly the
+	distinction the proof in Section 2.2 abstracts away: an accepted candidate
+	changes $\lambda^+$ by a jump, a rejected one only by decay, but both leave
+	$M$ a valid, predictable bound for the next iteration.
 	
 	\begin{thebibliography}{9}
 		\bibitem{ogata1981}
