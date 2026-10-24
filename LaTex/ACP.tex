@@ -1,0 +1,1347 @@
+%=====================================================================
+%  Analyse des Données — Partie I : Analyse en Composantes Principales
+%  Notes structurées (théorèmes, preuves, intuitions, figures)
+%  D'après le cours de A. Ouazza (INSEA, ESBD/BSDB/AF/SDRO - S3)
+%  Compilation : pdflatex (2 passes)
+%=====================================================================
+\documentclass[11pt,a4paper]{article}
+
+%---------------------- Encodage & langue ---------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+% Si babel-french n'est pas installé, on bascule silencieusement en anglais
+% (installer `texlive-lang-french` pour avoir la typographie française complète).
+\IfFileExists{french.ldf}%
+{\usepackage[french]{babel}}%
+{\usepackage[english]{babel}\frenchspacing}
+\IfFileExists{lmodern.sty}{\usepackage{lmodern}}{}
+\usepackage{textcomp}
+
+%---------------------- Maths --------------------------------------
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{bm}
+
+%---------------------- Mise en page -------------------------------
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[most]{tcolorbox}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=RoyalBlue,citecolor=RoyalBlue,urlcolor=RoyalBlue}
+
+%---------------------- Graphiques ---------------------------------
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,positioning,decorations.pathreplacing,patterns,angles,quotes}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+
+%---------------------- Couleurs -----------------------------------
+\usepackage[dvipsnames]{xcolor}
+\definecolor{insearouge}{RGB}{150,0,0}
+\definecolor{bleufonce}{RGB}{30,50,120}
+\definecolor{grisclair}{RGB}{240,240,240}
+
+%---------------------- Environnements ------------------------------
+\theoremstyle{definition}
+\newtheorem{definition}{Définition}[section]
+\newtheorem{exemple}[definition]{Exemple}
+\newtheorem{remarque}[definition]{Remarque}
+
+\theoremstyle{plain}
+\newtheorem{theoreme}[definition]{Théorème}
+\newtheorem{proposition}[definition]{Proposition}
+\newtheorem{lemme}[definition]{Lemme}
+\newtheorem{corollaire}[definition]{Corollaire}
+
+% Encadré "Intuition"
+\newtcolorbox{intuition}[1][]{
+	enhanced, breakable,
+	colback=bleufonce!4, colframe=bleufonce!70,
+	boxrule=0.6pt, arc=2pt, left=6pt, right=6pt, top=5pt, bottom=5pt,
+	title={\textbf{Intuition}#1}, fonttitle=\small\bfseries,
+	coltitle=white, colbacktitle=bleufonce!75
+}
+
+% Encadré "Outils / prérequis"
+\newtcolorbox{outil}[1][]{
+	enhanced, breakable,
+	colback=insearouge!4, colframe=insearouge!65,
+	boxrule=0.6pt, arc=2pt, left=6pt, right=6pt, top=5pt, bottom=5pt,
+	title={\textbf{Théorème utilisé}#1}, fonttitle=\small\bfseries,
+	coltitle=white, colbacktitle=insearouge!70
+}
+
+% Encadré "Piège / à retenir"
+\newtcolorbox{piege}[1][]{
+	enhanced, breakable,
+	colback=Orange!6, colframe=Orange!70,
+	boxrule=0.6pt, arc=2pt, left=6pt, right=6pt, top=5pt, bottom=5pt,
+	title={\textbf{Attention}#1}, fonttitle=\small\bfseries,
+	coltitle=white, colbacktitle=Orange!75
+}
+
+%---------------------- Macros -------------------------------------
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\Cor}{\operatorname{Cor}}
+\newcommand{\Tr}{\operatorname{Tr}}
+\newcommand{\rang}{\operatorname{rang}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\scal}[2]{\langle #1,#2\rangle}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\renewcommand{\d}{\mathrm{d}}
+\newcommand{\transp}{^{\!\top}}
+\newcommand{\Id}{\mathbf{I}}
+\newcommand{\un}{\mathbf{1}}
+\newcommand{\X}{\mathbf{X}}
+\newcommand{\Z}{\mathbf{Z}}
+\newcommand{\V}{\mathbf{V}}
+\newcommand{\Rc}{\mathbf{R}}
+\newcommand{\Dm}{\mathbf{D}}
+\newcommand{\M}{\mathbf{M}}
+\newcommand{\NI}{N_I}
+\newcommand{\Nv}{N_v}
+
+\title{\vspace{-1.5cm}\textbf{Analyse des Données}\\[2mm]
+	{\Large Partie I --- Analyse en Composantes Principales (ACP)}\\[3mm]
+	{\normalsize \textit{Théorèmes, démonstrations, intuitions et exemples}}}
+\author{Notes de cours --- INSEA, S3 (2025--2026)\\{\small d'après le cours de A.~Ouazza}}
+\date{\today}
+
+\begin{document}
+	\maketitle
+	
+	\begin{abstract}
+		\noindent
+		Ce document reprend l'ossature théorique de l'ACP : on part du tableau de données brut,
+		on lui donne une structure d'espace euclidien pondéré, et on montre que « chercher la
+		meilleure représentation de dimension $K$ » est \emph{exactement} un problème de
+		diagonalisation. Chaque résultat est démontré, et les objets usuels (inertie, $\cos^2$,
+		contributions, cercle des corrélations) sont ré-interprétés géométriquement.
+		Le fil rouge : \textbf{l'ACP n'est rien d'autre que le théorème spectral appliqué à une
+			matrice de covariance.}
+	\end{abstract}
+	
+	\tableofcontents
+	\bigskip\hrule
+	
+	%=====================================================================
+	\section{Cadre, notations et structure euclidienne}
+	%=====================================================================
+	
+	\subsection{Le tableau de données}
+	
+	On observe $p$ variables \emph{quantitatives} $X_1,\dots,X_p$ sur $n$ individus
+	$I_1,\dots,I_n$. L'information est rangée dans une matrice
+	\[
+	\X=(X_1,\dots,X_p)=
+	\begin{pmatrix}
+		x_{11} & \cdots & x_{1j} & \cdots & x_{1p}\\
+		\vdots &        & \vdots &        & \vdots\\
+		x_{i1} & \cdots & x_{ij} & \cdots & x_{ip}\\
+		\vdots &        & \vdots &        & \vdots\\
+		x_{n1} & \cdots & x_{nj} & \cdots & x_{np}
+	\end{pmatrix}\in\mathcal{M}_{n,p}(\R),
+	\]
+	où $x_{ij}$ est la valeur de $X_j$ pour l'individu $I_i$.
+	
+	\begin{intuition}[ : la dualité fondamentale]
+		Un même tableau se lit de \emph{deux} façons, et toute l'ACP vit dans cet aller-retour :
+		\begin{itemize}[nosep,leftmargin=*]
+			\item \textbf{par lignes} : l'individu $I_i$ est un point de $\R^p$ $\Rightarrow$ nuage $\NI$
+			de $n$ points dans $\R^p$ ; on y lit des \emph{ressemblances entre individus} ;
+			\item \textbf{par colonnes} : la variable $X_j$ est un vecteur de $\R^n$ $\Rightarrow$ nuage $\Nv$
+			de $p$ vecteurs dans $\R^n$ ; on y lit des \emph{corrélations entre variables}.
+		\end{itemize}
+		Les deux analyses ne sont pas deux travaux séparés : elles sont les deux faces d'une même
+		décomposition en valeurs singulières (\S\ref{sec:dualite}).
+	\end{intuition}
+	
+	\begin{center}
+		\begin{tikzpicture}[scale=0.95]
+			% tableau schématique
+			\draw[fill=grisclair] (0,0) rectangle (4,3);
+			\foreach \y in {0.5,1,...,2.5} \draw[gray!50] (0,\y)--(4,\y);
+			\foreach \x in {0.5,1,...,3.5} \draw[gray!50] (\x,0)--(\x,3);
+			\draw[very thick,insearouge] (0,1.5) rectangle (4,2);
+			\draw[very thick,bleufonce] (1.5,0) rectangle (2,3);
+			\node[above] at (2,3.1) {\small tableau $\X$ ($n\times p$)};
+			\node[left,insearouge] at (0,1.75) {\small $I_i$};
+			\node[below,bleufonce] at (1.75,0) {\small $X_j$};
+			% flèches
+			\draw[-{Latex[length=3mm]},insearouge,thick] (4.2,1.75)--(5.6,1.75);
+			\node[right,insearouge] at (5.6,1.75) {\small ligne $\;\longrightarrow\;$ point de $\R^p$};
+			\draw[-{Latex[length=3mm]},bleufonce,thick] (4.2,0.6)--(5.6,0.6);
+			\node[right,bleufonce] at (5.6,0.6) {\small colonne $\;\longrightarrow\;$ vecteur de $\R^n$};
+		\end{tikzpicture}
+	\end{center}
+	
+	\subsection{Poids et métriques}
+	
+	\begin{definition}[Matrice des poids]
+		On affecte à $I_i$ un poids $p_i$ avec $0<p_i<1$ et $\sum_{i=1}^n p_i=1$, et on pose
+		$\Dm=\diag(p_1,\dots,p_n)$. Le cas standard est $p_i=1/n$, i.e. $\Dm=\tfrac1n\Id_n$.
+		De même on peut pondérer les variables par $\M=\diag(m_1,\dots,m_p)$, le cas standard
+		étant $m_j=1/p$ ou $m_j=1$.
+	\end{definition}
+	
+	\begin{definition}[Distance entre individus]
+		\label{def:distance}
+		Deux individus \emph{se ressemblent} s'ils ont des valeurs proches pour l'ensemble des
+		variables. On mesure cela par
+		\[
+		d^2(I_i,I_{i'})=\sum_{k=1}^p (x_{ik}-x_{i'k})^2,
+		\qquad\text{ou, si les variables sont pondérées,}
+		\]
+		\[
+		d^2(I_i,I_{i'})=\sum_{k=1}^p m_k (x_{ik}-x_{i'k})^2 .
+		\]
+		Matriciellement : $d^2(I_i,I_{i'})=(I_i-I_{i'})\transp\M(I_i-I_{i'})$.
+	\end{definition}
+	
+	\begin{center}
+		\begin{tikzpicture}[scale=1.0]
+			\draw[-{Latex[length=2.5mm]}] (-0.3,0)--(5,0) node[right]{$x$};
+			\draw[-{Latex[length=2.5mm]}] (0,-0.3)--(0,3.2) node[above]{$y$};
+			\coordinate (A) at (1.2,1);
+			\coordinate (B) at (4,2.6);
+			\fill (A) circle (1.6pt) node[above left]{$A$};
+			\fill (B) circle (1.6pt) node[above right]{$B$};
+			\draw[very thick,bleufonce] (A)--(B);
+			\draw[dashed,gray] (A)--(4,1) ;
+			\draw[dashed,gray] (B)--(4,1);
+			\draw[dashed,gray] (1.2,0)--(A); \draw[dashed,gray] (0,1)--(A);
+			\draw[dashed,gray] (4,0)--(4,1); \draw[dashed,gray] (0,2.6)--(B);
+			\node[below] at (1.2,0) {$x_A$}; \node[below] at (4,0) {$x_B$};
+			\node[left] at (0,1) {$y_A$}; \node[left] at (0,2.6) {$y_B$};
+			\node[below,bleufonce] at (2.6,1) {\small $x_B-x_A$};
+			\node[right,bleufonce] at (4,1.8) {\small $y_B-y_A$};
+			\node[above left,bleufonce] at (2.7,1.9) {\small $d(A,B)$};
+			\draw (3.75,1)rectangle(4,1.25);
+		\end{tikzpicture}\\
+		{\small Figure : Pythagore, $d^2(A,B)=(x_B-x_A)^2+(y_B-y_A)^2$ --- toute l'ACP repose sur cette relation, répétée en dimension $p$.}
+	\end{center}
+	
+	\begin{definition}[Liaison entre variables]
+		Deux variables sont \emph{liées} si leur corrélation linéaire est forte :
+		\[
+		\Cor(X_j,X_k)=\frac{\Cov(X_j,X_k)}{S_jS_k}
+		=\sum_{i=1}^n p_i\left(\frac{x_{ij}-\bar x_j}{S_j}\right)\left(\frac{x_{ik}-\bar x_k}{S_k}\right),
+		\]
+		qui vaut $\frac1n\sum_i(\cdot)(\cdot)$ dans le cas équipondéré.
+	\end{definition}
+	
+	\subsection{Centre de gravité}
+	
+	\begin{proposition}\label{prop:G}
+		Le centre de gravité du nuage $\NI$ est $G=(\bar x_1,\dots,\bar x_p)\transp=\X\transp\Dm\un_n$,
+		où $\un_n=(1,\dots,1)\transp\in\R^n$.
+	\end{proposition}
+	\begin{proof}
+		La $j$-ème coordonnée de $\X\transp\Dm\un_n$ vaut $\sum_{i=1}^n x_{ij}p_i=\bar x_j$ par
+		définition de la moyenne pondérée. \qedhere
+	\end{proof}
+	
+	\begin{intuition}[Le tableau $X$ comme famille de variables aléatoires]
+		Le tableau pondéré $(X,D)$ définit un espace probabilisé fini et $p$ variables aléatoires sur cet espace.
+		
+		\medskip
+		\textbf{Espace probabilisé.} L'espace d'épreuves est l'ensemble des individus
+		\[
+		\Omega=\{I_1,\dots,I_n\},\qquad \mathcal F=\mathcal P(\Omega),\qquad
+		\mathbb P(\{I_i\})=p_i=D_{ii},
+		\]
+		avec $p_i>0$ et $\sum_{i=1}^n p_i=1$, de sorte que, pour tout $A\subset\Omega$,
+		\[
+		\mathbb P(A)=\sum_{i:\,I_i\in A}p_i=\mathbf 1_n^\top D\,\mathbf 1_A .
+		\]
+		
+		\textbf{Variables aléatoires.} Chaque colonne est une variable aléatoire
+		$X_j:\Omega\to\mathbb R$, dont la réalisation à l'épreuve $I_i$ est l'entrée du tableau :
+		\[
+		X_j(I_i)=x_{ij}.
+		\]
+		Le tableau est donc une liste de réalisations, une ligne par épreuve. Le vecteur
+		aléatoire $\mathbf X=(X_1,\dots,X_p)^\top$ prend la valeur $I_i$ avec la probabilité $p_i$.
+		
+		\medskip
+		\textbf{Le poids est celui de l'individu, non de la valeur.} Le poids $p_i$ est la probabilité de
+		l'\emph{épreuve} $I_i$. Il ne devient la probabilité d'une \emph{valeur} qu'à travers
+		l'événement « les individus qui prennent cette valeur » :
+		\[
+		\mathbb P(X_j=v)=\sum_{i:\,x_{ij}=v}p_i
+		=\mathbf 1_n^\top D\,\mathbf 1_{\{X_j=v\}} .
+		\]
+		En l'absence d'ex æquo ($x_{ij}$ est l'unique individu de valeur $v$ dans la colonne $j$),
+		on retrouve $\mathbb P(X_j=x_{ij})=p_i$ ; sinon, les poids des individus ex æquo s'additionnent.
+		La loi de $X_j$ est la mesure discrète (image de $\mathbb P$ par $X_j$)
+		\[
+		\mathbb P_{X_j}=\sum_{i=1}^n p_i\,\delta_{x_{ij}},
+		\]
+		qui a au plus $n$ atomes, quelles que soient les valeurs réelles $x_{ij}$.
+		
+		\medskip
+		\textbf{Toutes les variables partagent la même mesure.} Les $p$ variables sont des fonctions
+		de la même épreuve, donc définies sous le même $\mathbb P$ ; c'est pourquoi une seule matrice $D$
+		sert pour tout le tableau, et pourquoi les covariances entre colonnes ont un sens.
+		
+		\medskip
+		\textbf{Dictionnaire matrice $\leftrightarrow$ probabilité.} Pour toute fonction $g$,
+		$\mathbb E[g(\mathbf X)]=\sum_i p_i\,g(I_i)$, d'où
+		\[
+		G=X^\top D\mathbf 1_n=\mathbb E[\mathbf X],\qquad
+		X^\top DX=\mathbb E[\mathbf X\mathbf X^\top],\qquad
+		V=X^\top DX-GG^\top=\mathrm{Cov}(\mathbf X).
+		\]
+		Enfin, $\mathbb R^n$ muni de $\langle a,b\rangle_D=a^\top Db=\mathbb E[ab]$ est l'espace
+		$L^2(\Omega,\mathbb P)$ : pour des colonnes centrées-réduites, $R=Z^\top DZ$ est la matrice de Gram
+		des $X_j^\star$ et $R_{jk}=\langle X_j^\star,X_k^\star\rangle_D=\mathrm{Cor}(X_j,X_k)$.
+	\end{intuition}
+	
+	%=====================================================================
+	\section{Centrage, réduction et matrices de dispersion}
+	%=====================================================================
+	
+	\subsection{Le tableau centré-réduit}
+	
+	Les variables peuvent être en unités hétérogènes (cm, kg, \texteuro\dots). On remplace alors
+	chaque $X_j$ par sa version centrée-réduite
+	\[
+	X_j^\star=\frac{X_j-\bar x_j}{S_j},\qquad j=1,\dots,p,
+	\]
+	et on note $\Z=(X_1^\star,\dots,X_p^\star)$, de terme général $z_{ij}=(x_{ij}-\bar x_j)/S_j$.
+	
+	\begin{piege}[ : réduire ou ne pas réduire ?]
+		Ce n'est pas un détail cosmétique, cela change les axes.
+		\begin{itemize}[nosep,leftmargin=*]
+			\item \textbf{ACP non normée} (sur $\V$) : une variable très dispersée domine mécaniquement
+			le premier axe. Légitime uniquement si toutes les variables sont dans la même unité et que
+			l'on veut \emph{garder} cette différence d'échelle.
+			\item \textbf{ACP normée} (sur $\Rc$) : chaque variable pèse $1$ dans l'inertie totale.
+			C'est le choix par défaut, et celui fait dans toute la suite.
+		\end{itemize}
+		Changer d'unité (m $\to$ cm) ne change pas l'ACP normée ; cela change radicalement l'ACP non normée.
+	\end{piege}
+	
+	\subsection{Matrices de covariance et de corrélation}
+	
+	\begin{proposition}[König--Huygens matriciel]
+		\label{prop:V}
+		La matrice de covariance $\V=\big(\Cov(X_j,X_k)\big)_{j,k}$ vérifie
+		\[
+		\boxed{\;\V=\X\transp\Dm\X-GG\transp\;}
+		\]
+		et, si $\X$ est déjà centré, $\V=\X\transp\Dm\X$.
+	\end{proposition}
+	
+	\begin{proof}
+		Le terme $(j,k)$ de $\X\transp\Dm\X$ vaut $\sum_{i}p_i x_{ij}x_{ik}$. Or
+		\[
+		\Cov(X_j,X_k)=\sum_i p_i (x_{ij}-\bar x_j)(x_{ik}-\bar x_k)
+		=\sum_i p_i x_{ij}x_{ik}-\bar x_j\sum_i p_i x_{ik}-\bar x_k\sum_i p_i x_{ij}+\bar x_j\bar x_k\sum_i p_i .
+		\]
+		Comme $\sum_i p_i=1$, $\sum_i p_i x_{ik}=\bar x_k$ et $\sum_i p_i x_{ij}=\bar x_j$, les trois
+		derniers termes se réduisent à $-\bar x_j\bar x_k$, qui est précisément le terme $(j,k)$ de
+		$-GG\transp$. \qedhere
+	\end{proof}
+	
+	\begin{proposition}
+		\label{prop:R}
+		Avec $\Dm_{1/S}=\diag(1/S_1,\dots,1/S_p)$, la matrice de corrélation s'écrit
+		$\Rc=\Dm_{1/S}\,\V\,\Dm_{1/S}$. Si $\Z$ est le tableau centré-réduit, alors
+		$\Rc=\Z\transp\Dm\Z$, et en particulier $\Rc=\frac1n\Z\transp\Z$ dans le cas équipondéré.
+	\end{proposition}
+	\begin{proof}
+		Le terme $(j,k)$ de $\Dm_{1/S}\V\Dm_{1/S}$ est $\Cov(X_j,X_k)/(S_jS_k)=\Cor(X_j,X_k)$.
+		La seconde égalité découle de la Proposition \ref{prop:V} appliquée à $\Z$, qui est centré
+		($\bar z_j = 0$ donc $G_{\Z}=0$) et réduit ($\Var(X_j^\star)=1$). \qedhere
+	\end{proof}
+	
+	\begin{outil}[ : propriétés structurelles de $\Rc$]
+		$\Rc$ est \textbf{symétrique} et \textbf{semi-définie positive}. En effet, pour tout $u\in\R^p$,
+		\[
+		u\transp \Rc\, u=u\transp\Z\transp\Dm\Z u=(\Z u)\transp\Dm(\Z u)=\sum_i p_i(\Z u)_i^2\ \ge\ 0 .
+		\]
+		Conséquences immédiates : toutes ses valeurs propres sont \textbf{réelles $\ge 0$}, et il
+		existe une \textbf{base orthonormée de vecteurs propres}. C'est exactement ce qui rend l'ACP
+		possible --- et bien posée.
+	\end{outil}
+	
+	\subsection{Inertie}
+	
+	\begin{definition}[Inertie totale]
+		L'inertie du nuage $\NI$ par rapport à $G$ est
+		\[
+		I_G=\sum_{i=1}^n p_i\, d^2(I_i,G),\qquad\text{soit } I_G=\frac1n\sum_{i=1}^n d^2(I_i,G)\ \text{ si } p_i=\tfrac1n .
+		\]
+	\end{definition}
+	
+	\begin{intuition}[ : l'inertie, c'est l'information]
+		L'inertie est une \emph{quantité d'information} au sens de la dispersion :
+		\begin{itemize}[nosep,leftmargin=*]
+			\item $I_G=0$ $\iff$ tous les individus sont confondus avec $G$ : aucune information, aucun
+			contraste à expliquer ;
+			\item plus $I_G$ est grande, plus le nuage est étalé.
+		\end{itemize}
+		En mécanique c'est le moment d'inertie d'un solide autour de son centre de masse. Toute l'ACP
+		consiste à \emph{partager} cette inertie entre des directions orthogonales, par ordre décroissant.
+	\end{intuition}
+	
+	\begin{proposition}[Inertie = somme des variances]
+		\label{prop:inertie}
+		\[
+		I_G=\sum_{j=1}^p \Var(X_j)=\sum_{j=1}^p S_j^2=\Tr(\V),
+		\qquad\text{et si }\X\text{ est centré-réduit : }\ \boxed{I_G=\Tr(\Rc)=p } .
+		\]
+	\end{proposition}
+	\begin{proof}
+		En développant la distance selon les coordonnées puis en échangeant les sommes (finies) :
+		\[
+		I_G=\sum_i p_i\sum_{j=1}^p (x_{ij}-\bar x_j)^2
+		=\sum_{j=1}^p\underbrace{\sum_i p_i (x_{ij}-\bar x_j)^2}_{=\Var(X_j)}=\Tr(\V).
+		\]
+		Si les données sont réduites, $\Var(X_j^\star)=1$ pour tout $j$, donc $\Tr(\Rc)=p$. \qedhere
+	\end{proof}
+	
+	\begin{theoreme}[Huygens]
+		\label{thm:huygens}
+		Pour tout point $A\in\R^p$,
+		\[
+		\sum_{i=1}^n p_i\,d^2(I_i,A)=\underbrace{\sum_{i=1}^n p_i\,d^2(I_i,G)}_{I_G}+d^2(G,A).
+		\]
+		En particulier $A\mapsto\sum_i p_i d^2(I_i,A)$ est minimale en $A=G$ : \emph{le centre de
+			gravité est le meilleur résumé ponctuel du nuage}.
+	\end{theoreme}
+	\begin{proof}
+		Écrivons $I_i-A=(I_i-G)+(G-A)$ et développons le carré de la norme :
+		\[
+		\sum_i p_i\norm{I_i-A}^2=\sum_i p_i\norm{I_i-G}^2+2\Big\langle \sum_i p_i(I_i-G),\,G-A\Big\rangle+\norm{G-A}^2\sum_i p_i .
+		\]
+		Or $\sum_i p_i (I_i-G)=G-G=0$ par définition de $G$, et $\sum_i p_i=1$. Le terme croisé
+		disparaît. \qedhere
+	\end{proof}
+	
+	\begin{intuition}[ : pourquoi on centre]
+		Huygens dit que l'inertie par rapport à un point quelconque se décompose en
+		« inertie intrinsèque du nuage » $+$ « effet de translation ». Le terme de translation
+		$d^2(G,A)$ n'apporte \textbf{aucune} information sur la forme du nuage. En centrant
+		($G=O$), on l'annule une fois pour toutes et on travaille sur la seule structure qui compte :
+		la \emph{forme}. C'est pour cela que l'ACP cherche des axes \textbf{passant par $G$}.
+	\end{intuition}
+	
+	%=====================================================================
+	\section{Faut-il faire une ACP ? Tests préalables}
+	%=====================================================================
+	
+	Avant de lancer la machine, deux questions : (i) y a-t-il de la redondance à exploiter ?
+	(ii) cette redondance est-elle \emph{globale} (compressible) ou seulement locale ?
+	
+	\subsection{Test de sphéricité de Bartlett}
+	
+	\begin{definition}[Hypothèses]
+		\[
+		\begin{cases}
+			H_0 : \text{les variables sont deux à deux non corrélées}\ (\Rc=\Id_p)\\
+			H_1 : \text{au moins deux variables sont corrélées.}
+		\end{cases}
+		\]
+	\end{definition}
+	
+	\begin{theoreme}[Statistique de Bartlett]
+		Sous $H_0$ (et sous hypothèse de normalité multivariée), la statistique
+		\[
+		T=-\Big(n-1-\frac{2p+5}{6}\Big)\ln\big(|\Rc|\big)
+		\]
+		suit asymptotiquement une loi du $\chi^2$ à $\dfrac{p(p-1)}{2}$ degrés de liberté.
+	\end{theoreme}
+	
+	\textbf{Règle de décision.} On rejette $H_0$ au seuil $\alpha$ si
+	$T\ \ge\ \chi^2_{p(p-1)/2}(1-\alpha)$, ou de façon équivalente si $p\text{-value}<\alpha$.
+	
+	\begin{intuition}[ : pourquoi le déterminant ?]
+		$|\Rc|$ est le « volume » du nuage de variables normalisées.
+		\begin{itemize}[nosep,leftmargin=*]
+			\item $|\Rc|=1$ : les $p$ vecteurs-variables sont orthogonaux deux à deux, le volume est
+			maximal $\Rightarrow$ aucune redondance $\Rightarrow$ \textbf{l'ACP est inutile}
+			(elle renverrait les axes initiaux, $\lambda_1=\dots=\lambda_p=1$).
+			\item $|\Rc|\to 0$ : le nuage s'aplatit, il y a colinéarité $\Rightarrow$ un seul facteur peut
+			expliquer presque toute l'inertie.
+		\end{itemize}
+		Comme $\ln(1)=0$ et $\ln(0^+)=-\infty$, la statistique $T=-c\ln|\Rc|$ vaut $0$ sous
+		redondance nulle et explose en cas de forte structure. Le degré de liberté $p(p-1)/2$ est
+		simplement le nombre de corrélations testées (le nombre de paires).
+	\end{intuition}
+	
+	\begin{remarque}
+		Bartlett est \emph{très} sensible à $n$ : avec $n$ grand, il rejette $H_0$ presque toujours.
+		Il faut donc le lire comme une condition nécessaire, pas suffisante --- d'où le KMO.
+	\end{remarque}
+	
+	\subsection{Indice KMO (Kaiser--Meyer--Olkin)}
+	
+	L'idée : confronter les corrélations \emph{brutes} $r_{ij}$ aux corrélations \emph{partielles}
+	$a_{ij}$ (liaison entre $X_i$ et $X_j$ une fois retranchée l'influence des $p-2$ autres).
+	
+	\begin{proposition}[Corrélations partielles via $\Rc^{-1}$]
+		Soit $\Rc^{-1}=(v_{ij})$. La matrice des corrélations partielles $\Rc_p=(a_{ij})$ est donnée par
+		\[
+		a_{ij}=-\frac{v_{ij}}{\sqrt{v_{ii}\,v_{jj}}} .
+		\]
+	\end{proposition}
+	\begin{proof}[Esquisse]
+		Si $(Y_1,\dots,Y_p)$ est centré de matrice de corrélation $\Rc$, le résidu de la régression de
+		$Y_i$ sur les autres variables a pour covariance (entre $i$ et $j$) le terme $(i,j)$ de
+		$\Rc^{-1}$ au signe et à la normalisation près : on montre que
+		$\Cov(\varepsilon_i,\varepsilon_j)=v_{ij}/(v_{ii}v_{jj})$ et $\Var(\varepsilon_i)=1/v_{ii}$.
+		En divisant par le produit des écarts-types des résidus on obtient $-v_{ij}/\sqrt{v_{ii}v_{jj}}$,
+		le signe $-$ venant de la formule d'inversion par blocs (complément de Schur). \qedhere
+	\end{proof}
+	
+	\begin{definition}[KMO global et par variable]
+		\[
+		\mathrm{KMO}=\frac{\sum_{i}\sum_{j\ne i} r_{ij}^2}{\sum_{i}\sum_{j\ne i} r_{ij}^2+\sum_{i}\sum_{j\ne i} a_{ij}^2},
+		\qquad
+		\mathrm{KMO}_j=\frac{\sum_{i\ne j} r_{ij}^2}{\sum_{i\ne j} r_{ij}^2+\sum_{i\ne j} a_{ij}^2}.
+		\]
+	\end{definition}
+	
+	\begin{center}
+		\begin{tabular}{@{}lcccccc@{}}
+			\toprule
+			KMO & $<0.5$ & $0.5$ & $0.6$ & $0.7$ & $0.8$ & $0.9$\\
+			\midrule
+			Lecture & inacceptable & misérable & médiocre & moyenne & méritoire & merveilleuse\\
+			\bottomrule
+		\end{tabular}
+	\end{center}
+	
+	\begin{intuition}[ : ce que mesure vraiment le KMO]
+		Comparer $r_{ij}$ (brut) et $a_{ij}$ (partiel) revient à demander :
+		\emph{la liaison entre $X_i$ et $X_j$ passe-t-elle par les autres variables, ou est-elle directe ?}
+		\begin{itemize}[nosep,leftmargin=*]
+			\item $a_{ij}\simeq 0$ alors que $r_{ij}$ est fort $\Rightarrow$ KMO $\simeq1$ : la liaison est
+			\emph{portée par un facteur commun} aux $p$ variables. C'est exactement ce qu'un facteur
+			latent sait résumer $\Rightarrow$ \textbf{compression efficace}.
+			\item $a_{ij}$ reste fort $\Rightarrow$ KMO petit : les liaisons sont des paires isolées, il
+			n'y a pas de facteur commun à extraire $\Rightarrow$ \textbf{l'ACP résumera mal}.
+		\end{itemize}
+		$\mathrm{KMO}_j$ faible signale une variable « solitaire », candidate à être retirée ou mise
+		en variable supplémentaire.
+	\end{intuition}
+	
+	%=====================================================================
+	\section{Le nuage des individus $\NI$ : le problème d'ajustement}
+	%=====================================================================
+	
+	Dans toute cette section, $\X$ est \textbf{centré-réduit} : $\bar x_j=0$, $\Var(X_j)=1$,
+	donc $G=O$ et $I_G=p$.
+	
+	\subsection{Position du problème}
+	
+	\begin{center}
+		\begin{tikzpicture}[scale=1.05]
+			\draw[thick,bleufonce,rotate=22] (2.6,0) ellipse (2.6 and 1.4);
+			\coordinate (O) at (0,0);
+			\fill[red] (O) circle (2pt) node[below left]{$O=G$};
+			% axe u1
+			\draw[dashed,thick] (O)--(4.6,1.9) node[right]{$U_1$};
+			\draw[-{Latex[length=2.5mm]},very thick] (O)--(1.4,0.58) node[below right,yshift=-1mm]{$u_1$};
+			% point Ii et sa projection
+			\coordinate (I) at (1.3,2.2);
+			\fill (I) circle (1.8pt) node[above]{$I_i$};
+			\coordinate (H) at (2.17,0.896);
+			\fill (H) circle (1.6pt) node[below right]{$H_i$};
+			\draw[thick,Green!60!black] (O)--(I);
+			\draw[thick,Orange!80!black] (I)--(H);
+			\draw ($(H)!2.8mm!(I)$) -- ($($(H)!2.8mm!(I)$)!2.8mm!90:(H)$) -- ($(H)!2.8mm!90:(I)$);
+			\node[Green!40!black,left] at (0.55,1.2) {\small $OI_i$};
+			\node[Orange!80!black,right] at (1.85,1.6) {\small résidu};
+			\node[below,blue!60!black] at (1.2,0.42) {\small $OH_i$};
+			% autres points
+			\foreach \pt in {(0.3,0.9),(2.6,2.0),(3.6,1.9),(4.2,1.3),(1.9,-0.1),(3.0,0.5),(4.6,2.3)}
+			\fill[purple!70] \pt circle (1.5pt);
+			\node[bleufonce] at (5.0,3.0) {$\NI$};
+		\end{tikzpicture}\\
+		{\small Figure : ajustement du nuage sur une droite. Pythagore découpe $OI_i^2$ en
+			part \emph{expliquée} $OH_i^2$ et part \emph{résiduelle} $I_iH_i^2$.}
+	\end{center}
+	
+	\begin{proposition}[Décomposition de l'inertie]
+		\label{prop:pythagore}
+		Soit $U$ une droite vectorielle et $H_i$ le projeté orthogonal de $I_i$ sur $U$. Alors
+		\[
+		\underbrace{\sum_i p_i\,d^2(O,I_i)}_{\text{inertie totale}}
+		=\underbrace{\sum_i p_i\,d^2(O,H_i)}_{\text{inertie expliquée par }U}
+		+\underbrace{\sum_i p_i\,d^2(H_i,I_i)}_{\text{inertie résiduelle}} .
+		\]
+		Par conséquent : \textbf{maximiser l'inertie projetée $\iff$ minimiser l'inertie résiduelle.}
+	\end{proposition}
+	\begin{proof}
+		Pour chaque $i$, le triangle $OH_iI_i$ est rectangle en $H_i$ (définition de la projection
+		orthogonale), donc $d^2(O,I_i)=d^2(O,H_i)+d^2(H_i,I_i)$. On multiplie par $p_i$ et on somme. \qedhere
+	\end{proof}
+	
+	\begin{intuition}[ : les deux énoncés équivalents de l'ACP]
+		On rencontre l'ACP sous deux formulations qui semblent différentes :
+		\begin{enumerate}[nosep,label=(\alph*),leftmargin=*]
+			\item \emph{« trouver la direction de variance maximale »} (point de vue statistique) ;
+			\item \emph{« trouver le sous-espace le plus proche du nuage au sens des moindres carrés »}
+			(point de vue géométrique, celui de la régression orthogonale).
+		\end{enumerate}
+		La Proposition \ref{prop:pythagore} dit que ce sont \textbf{le même problème}, car l'inertie
+		totale est une constante du problème. Maximiser l'une, c'est minimiser l'autre.
+	\end{intuition}
+	
+	\begin{piege}
+		L'axe principal n'est \emph{pas} la droite de régression de $X_2$ sur $X_1$. La régression
+		minimise les écarts \textbf{verticaux} (elle traite $X_2$ comme variable à expliquer) ; l'ACP
+		minimise les écarts \textbf{orthogonaux} (elle traite les variables symétriquement). Les deux
+		droites ne coïncident que si $r=\pm1$.
+	\end{piege}
+	
+	\subsection{Le théorème fondamental}
+	
+	\begin{outil}[ : théorème spectral]
+		Toute matrice $\Rc\in\mathcal M_p(\R)$ symétrique est diagonalisable en base orthonormée :
+		il existe $U=(u_1|\cdots|u_p)$ orthogonale ($U\transp U=\Id_p$) et
+		$\Lambda=\diag(\lambda_1,\dots,\lambda_p)$ avec $\lambda_1\ge\lambda_2\ge\dots\ge\lambda_p$,
+		telles que
+		\[
+		\Rc=U\Lambda U\transp=\sum_{s=1}^p \lambda_s\,u_su_s\transp .
+		\]
+		Si de plus $\Rc$ est semi-définie positive, $\lambda_s\ge0$ pour tout $s$.
+	\end{outil}
+	
+	\begin{theoreme}[Axes principaux]
+		\label{thm:acp}
+		Soit $\Rc=\Z\transp\Dm\Z$ (matrice de corrélation), de valeurs propres
+		$\lambda_1\ge\dots\ge\lambda_p\ge0$ et de vecteurs propres orthonormés $u_1,\dots,u_p$.
+		Alors le problème
+		\[
+		\max_{\norm{u}=1}\ \sum_{i=1}^n p_i\,(OH_i^u)^2
+		\quad\text{où } H_i^u \text{ est le projeté de } I_i \text{ sur }\R u,
+		\]
+		admet pour solution $u=u_1$, et la valeur maximale est $\lambda_1$.
+		Plus généralement, sous les contraintes $\norm{u_s}=1$ et $u_s\perp u_t$ pour $t<s$, le maximum
+		est atteint en $u_s$ et vaut $\lambda_s$.
+	\end{theoreme}
+	
+	\begin{proof}
+		\textbf{Étape 1 : réécrire le critère.} Si $\norm{u}=1$, le projeté de $I_i$ sur $\R u$ est
+		$H_i=\scal{I_i}{u}u$, donc $OH_i^2=\scal{I_i}{u}^2=(\Z u)_i^2$. Ainsi
+		\[
+		\varphi(u):=\sum_i p_i\,OH_i^2=\sum_i p_i (\Z u)_i^2=(\Z u)\transp \Dm (\Z u)=u\transp \Z\transp\Dm\Z\,u=u\transp\Rc\,u .
+		\]
+		Le critère est donc une \emph{forme quadratique}, et $\varphi(u)=\Var(\Z u)$ : maximiser
+		l'inertie projetée, c'est maximiser la variance de la combinaison linéaire $\Z u$.
+		
+		\textbf{Étape 2 : maximisation (quotient de Rayleigh).} Décomposons $u$ dans la base
+		orthonormée des vecteurs propres : $u=\sum_{s=1}^p \alpha_s u_s$ avec
+		$\sum_s\alpha_s^2=\norm{u}^2=1$. Alors, par orthonormalité,
+		\[
+		u\transp\Rc u=\Big(\sum_s\alpha_su_s\Big)\transp\Big(\sum_t\alpha_t\lambda_tu_t\Big)
+		=\sum_{s=1}^p\lambda_s\alpha_s^2 .
+		\]
+		C'est une moyenne pondérée des $\lambda_s$ par les poids $\alpha_s^2\ge0$ de somme $1$ : donc
+		\[
+		\lambda_p\ \le\ u\transp\Rc u\ \le\ \lambda_1 ,
+		\]
+		avec égalité à droite ssi $\alpha_s=0$ pour tout $s$ tel que $\lambda_s<\lambda_1$, c'est-à-dire
+		$u\in\ker(\Rc-\lambda_1\Id)$. Le maximum $\lambda_1$ est donc atteint en $u=u_1$.
+		
+		\textbf{Étape 3 : récurrence.} Si l'on impose en plus $u\perp u_1,\dots,u_{s-1}$, alors
+		$\alpha_1=\dots=\alpha_{s-1}=0$ et le même calcul donne
+		$u\transp\Rc u=\sum_{t\ge s}\lambda_t\alpha_t^2\le\lambda_s$, maximum atteint en $u=u_s$.
+		
+		\textbf{Variante par multiplicateurs de Lagrange.} Posons
+		$\mathcal L(u,\mu)=u\transp\Rc u-\mu(u\transp u-1)$. La condition du premier ordre
+		$\nabla_u\mathcal L=2\Rc u-2\mu u=0$ donne $\Rc u=\mu u$ : \emph{tout point critique est un
+			vecteur propre}, et alors $\varphi(u)=u\transp\Rc u=\mu$. Le maximum correspond donc à la plus
+		grande valeur propre. \qedhere
+	\end{proof}
+	
+	\begin{intuition}[ : pourquoi des vecteurs propres, vraiment ?]
+		La condition de Lagrange $\Rc u=\mu u$ se lit : \emph{à l'optimum, la direction dans laquelle
+			la variance augmente le plus vite ($\Rc u$) est la direction elle-même ($u$)}. Si ce n'était
+		pas le cas, on pourrait « tourner » $u$ un peu vers $\Rc u$ et gagner de l'inertie --- donc on
+		ne serait pas à l'optimum. Les axes principaux sont les directions où $\Rc$ agit comme une
+		simple dilatation : les \emph{directions propres de la dispersion}.
+	\end{intuition}
+	
+	\begin{definition}[Facteurs principaux et composantes principales]
+		Les vecteurs $u_1,\dots,u_K$ sont les \textbf{facteurs principaux} (directions dans $\R^p$).
+		Les nouvelles variables $c_s=\Z u_s\in\R^n$ sont les \textbf{composantes principales}.
+	\end{definition}
+	
+	\begin{outil}[ Variance d'une colonne, variance d'une combinaison linéaire]
+		Soit $X\in\mathcal M_{n,p}(\mathbb R)$ centré, $D=\mathrm{diag}(p_1,\dots,p_n)$ la matrice
+		des poids ($p_i>0$, $\sum_i p_i=1$), et $e_1=(1,0,\dots,0)^\top\in\mathbb R^p$.
+		Alors $Xe_1=X_1$ est la première colonne de $X$, c'est-à-dire la variable aléatoire
+		$X_1:\Omega\to\mathbb R$, $I_i\mapsto x_{i1}$, et
+		\[
+		\mathrm{Var}(X_1)
+		= \mathbb E\!\left[X_1^2\right]
+		= \sum_{i=1}^n p_i\,x_{i1}^2
+		= (Xe_1)^\top D\,(Xe_1)
+		= e_1^\top\,(X^\top D X)\,e_1
+		= V_{11}.
+		\]
+		La première égalité utilise $\mathbb E[X_1]=0$ (centrage), la troisième le fait que $D$
+		place le poids $p_i$ devant chaque $x_{i1}^2$, c'est-à-dire que
+		$a^\top D b=\sum_i p_i a_i b_i=\mathbb E[ab]$ est le produit scalaire de $L^2(\Omega,P)$.
+		
+		Plus généralement, pour tout $u\in\mathbb R^p$, la variable $Xu=\sum_j u_jX_j$ vérifie
+		\[
+		\mathrm{Var}(Xu)=(Xu)^\top D\,(Xu)=u^\top (X^\top DX)\,u=u^\top V u,
+		\]
+		et le cas $u=e_j$ redonne $\mathrm{Var}(X_j)=V_{jj}$. Ainsi, $V$ n'est pas « la variance
+		d'une matrice » : c'est la forme quadratique $u\mapsto u^\top Vu$ qui donne la variance
+		de chaque combinaison linéaire $Xu$ des variables. En particulier, $V_{jj}=e_j^\top Ve_j$
+		est la valeur de cette forme sur le $j$-ème vecteur de la base canonique, et
+		$V_{jk}=e_j^\top Ve_k=\mathrm{Cov}(X_j,X_k)$ est sa forme bilinéaire associée.
+		
+		\medskip
+		\textbf{Espérance d'une combinaison linéaire.} Pour tout $a\in\mathbb R^n$,
+		$\mathbb E[a]=\sum_i p_i a_i=\mathbf 1_n^\top D\,a$. Donc, pour tout $u\in\mathbb R^p$,
+		\[
+		\mathbb E[Xu]=\mathbf 1_n^\top D\,X\,u=(X^\top D\mathbf 1_n)^\top u=G^\top u,
+		\]
+		en utilisant $D=D^\top$ et $G=X^\top D\mathbf 1_n$ (Proposition~\ref{prop:G}). Par composantes,
+		c'est la linéarité de l'espérance :
+		$\mathbb E\big[\sum_j u_jX_j\big]=\sum_j u_j\bar x_j$.
+		En particulier, si $X$ est centré ($G=0$), alors $\mathbb E[Xu]=0$ pour tout $u$ :
+		toute combinaison linéaire des colonnes est centrée, ce qui justifie
+		$\mathrm{Var}(Xu)=\mathbb E[(Xu)^2]=(Xu)^\top D(Xu)$ ci-dessus.
+		
+		\medskip
+		\textbf{Lecture : $\mathbf 1_n^\top D$ comme opérateur de moyenne.}
+		Le vecteur ligne $\mathbf 1_n^\top D=(p_1,\dots,p_n)$ est l'« opérateur de moyenne » :
+		appliqué à gauche du tableau $X$, il moyenne \emph{chaque colonne à la fois} et renvoie
+		la ligne des moyennes,
+		\[
+		\mathbf 1_n^\top D\,X=(\bar x_1,\dots,\bar x_p)=G^\top ;
+		\]
+		appliqué à la seule colonne $Xu$, il moyenne cette variable combinée, ce qui donne
+		le \emph{scalaire} $G^\top u$ (et non un vecteur de moyennes : le vecteur de moyennes est $G$).
+		Moyenner d'abord puis combiner (avec $u$) donne le même nombre que combiner d'abord
+		puis moyenner :
+		\[
+		\underbrace{\big(\mathbf 1_n^\top D\,X\big)\,u}_{\text{moyenner, puis combiner}}
+		=\underbrace{\mathbf 1_n^\top D\,\big(X\,u\big)}_{\text{combiner, puis moyenner}} .
+		\]
+		C'est l'associativité du produit matriciel, c'est-à-dire la linéarité de l'espérance
+		écrite sous forme matricielle.
+		
+		\medskip
+		Si $X$ n'est pas centré, la même écriture donne le moment d'ordre $2$ et il faut
+		retrancher $(e_1^\top G)^2=\bar x_1^{\,2}$ :
+		$\mathrm{Var}(X_1)=(Xe_1)^\top D(Xe_1)-\bar x_1^{\,2}$.
+	\end{outil}
+	
+	\begin{corollaire}[Propriétés des composantes principales]
+		\label{cor:cp}
+		Pour $s\ne t$ :
+		\[
+		\E[c_s]=0,\qquad \Var(c_s)=\lambda_s,\qquad \Cov(c_s,c_t)=0 .
+		\]
+	\end{corollaire}
+	\begin{proof}
+		$c_s=\Z u_s$ est combinaison linéaire de variables centrées, donc centrée.
+		$\Var(c_s)=u_s\transp\Rc u_s=\lambda_s u_s\transp u_s=\lambda_s$.
+		Enfin $\Cov(c_s,c_t)=u_s\transp\Rc u_t=\lambda_t\,u_s\transp u_t=0$ par orthogonalité. \qedhere
+	\end{proof}
+	
+	\begin{intuition}[ : ce que l'ACP \emph{fabrique}]
+		L'ACP construit $p$ nouvelles variables qui sont (i) des \textbf{combinaisons linéaires} des
+		anciennes, (ii) \textbf{non corrélées} deux à deux, (iii) rangées par \textbf{variance
+			décroissante}. On a remplacé un système de $p$ variables redondantes par un système de $p$
+		« coordonnées » indépendantes où l'information est concentrée en tête. On ne perd rien si on
+		garde tout ; on perd peu si on ne garde que les premières.
+	\end{intuition}
+	
+	\begin{proposition}[Part d'inertie]
+		\label{prop:part}
+		$\sum_{s=1}^p\lambda_s=\Tr(\Rc)=p$. L'inertie expliquée par l'axe $U_s$ vaut $\lambda_s$, et
+		la part d'inertie expliquée par le sous-espace $F_K=\mathrm{Vect}(u_1,\dots,u_K)$ est
+		\[
+		\tau_K=\frac{\lambda_1+\dots+\lambda_K}{p}.
+		\]
+	\end{proposition}
+	\begin{proof}
+		La trace est invariante par changement de base orthonormée et égale à la somme des valeurs
+		propres ; par la Proposition \ref{prop:inertie}, $\Tr(\Rc)=p$. L'inertie projetée sur $U_s$ est
+		$u_s\transp\Rc u_s=\lambda_s$ (Théorème \ref{thm:acp}), et les projections sur des axes
+		orthogonaux s'ajoutent (Pythagore itéré). \qedhere
+	\end{proof}
+	
+	\begin{theoreme}[Eckart--Young, l'optimalité globale]
+		Parmi tous les sous-espaces $F$ de dimension $K$, celui qui minimise
+		$\sum_i p_i\, d^2(I_i,F)$ est $F_K=\mathrm{Vect}(u_1,\dots,u_K)$, et l'inertie résiduelle
+		minimale vaut $\lambda_{K+1}+\dots+\lambda_p$. De façon équivalente, la meilleure
+		approximation de rang $K$ de $\Z$ au sens de la norme de Frobenius est obtenue en tronquant sa
+		décomposition en valeurs singulières.
+	\end{theoreme}
+	
+	\begin{intuition}
+		Ce théorème est le gage que la construction « axe par axe » (gloutonne) n'est pas myope :
+		l'optimum séquentiel coïncide ici avec l'optimum global. Garder les $K$ premiers axes est
+		vraiment le meilleur résumé de dimension $K$, pas seulement un bon.
+	\end{intuition}
+	
+	%=====================================================================
+	\section{Le nuage des variables $\Nv$ et la dualité}
+	\label{sec:dualite}
+	%=====================================================================
+	
+	\subsection{Géométrie des variables}
+	
+	Chaque variable $X_j^\star$ est un vecteur de $\R^n$, chaque dimension étant un individu.
+	
+	\begin{proposition}
+		Si les données sont centrées, pour toutes variables $X_j^\star,X_k^\star$ munies du produit
+		scalaire $\scal{a}{b}_{\Dm}=a\transp\Dm b$ :
+		\[
+		\Cor(X_j,X_k)=\cos(\theta_{jk}),\qquad\text{et si elles sont réduites : }\ \norm{X_j^\star}_{\Dm}=1 .
+		\]
+	\end{proposition}
+	\begin{proof}
+		$\scal{X_j^\star}{X_k^\star}_\Dm=\sum_i p_i z_{ij}z_{ik}=\Cor(X_j,X_k)$ et
+		$\norm{X_j^\star}_\Dm^2=\sum_i p_i z_{ij}^2=\Var(X_j^\star)=1$. La formule
+		$\cos\theta=\scal{a}{b}/(\norm a\norm b)$ donne le résultat. \qedhere
+	\end{proof}
+	
+	\begin{intuition}[ : le dictionnaire géométrie $\leftrightarrow$ statistique]
+		\begin{center}
+			\begin{tabular}{@{}ll@{}}
+				\toprule
+				Statistique & Géométrie dans $(\R^n,\Dm)$\\
+				\midrule
+				variable centrée-réduite & vecteur unitaire (sur la sphère)\\
+				corrélation $r_{jk}$ & cosinus de l'angle $\theta_{jk}$\\
+				variables non corrélées & vecteurs orthogonaux\\
+				$r_{jk}=1$ / $r_{jk}=-1$ & vecteurs confondus / opposés\\
+				variance & carré de la longueur\\
+				régression & projection orthogonale\\
+				\bottomrule
+			\end{tabular}
+		\end{center}
+		C'est ce dictionnaire qui fait toute la puissance de l'approche : des énoncés statistiques
+		deviennent des énoncés de géométrie élémentaire.
+	\end{intuition}
+	
+	\begin{center}
+		\begin{tikzpicture}[scale=1.1]
+			\draw[thick] (0,0) circle (2);
+			\draw[dashed] (0,0) ellipse (2 and 0.6);
+			\coordinate (O) at (0,0);
+			\fill (O) circle (1.5pt) node[below left]{$O$};
+			\coordinate (Pj) at (0.55,1.92);
+			\coordinate (Pk) at (1.55,1.26);
+			\draw[-{Latex[length=2.5mm]},very thick,red] (O)--(Pj) node[above]{$X_j$};
+			\draw[-{Latex[length=2.5mm]},very thick,red] (O)--(Pk) node[right]{$X_k$};
+			\draw[-{Latex[length=2.5mm]},thick,bleufonce] (O)--(2.6,1.1) node[right]{$v_s$};
+			\pic[draw,angle radius=7mm,"$\theta_{jk}$"{font=\scriptsize},angle eccentricity=1.6] {angle=Pk--O--Pj};
+			\draw[-{Latex[length=2mm]}] (-2.6,0)--(3.0,0) node[right]{\small individu $I_i$};
+			\node[above left] at (-1.4,1.4) {$\Nv$};
+		\end{tikzpicture}\\
+		{\small Figure : les variables réduites vivent sur la sphère unité de $\R^n$ ; l'angle entre
+			deux d'entre elles \emph{est} leur corrélation.}
+	\end{center}
+	
+	\subsection{Ajustement du nuage des variables}
+	
+	On cherche des directions unitaires $v_s\in\R^n$ maximisant
+	\[
+	\sum_{j=1}^p (OH_j^s)^2=\sum_{j=1}^p\cos^2(\theta_j^s)=\sum_{j=1}^p\Cor(X_j,v_s)^2,
+	\qquad v_\ell\perp v_s\ (\ell<s).
+	\]
+	
+	\begin{intuition}
+		Un $v_s$ optimal est la \emph{variable synthétique} la plus liée à l'ensemble des $X_j$ :
+		celle qui « résume » le mieux le paquet de variables au sens du $R^2$ moyen. La coordonnée de
+		$X_j$ sur $v_s$ est tout simplement $\Cor(X_j,v_s)$ : d'où le \textbf{cercle des corrélations},
+		où tout point est à distance $\le1$ de l'origine.
+	\end{intuition}
+	
+	\subsection{Relations de transition}
+	
+	On note, pour $\X$ centré-réduit (non divisé par $\sqrt n$ ici, conformément au cours) :
+	\[
+	\lambda'_s=\lambda_{U_s}=u_s\transp\X\transp\X u_s,\qquad
+	F_s=\X u_s\ \text{(facteur de }\NI),\qquad
+	G_s=\X\transp v_s\ \text{(facteur de }\Nv).
+	\]
+	
+	\begin{outil}[ : décomposition en valeurs singulières (SVD)]
+		Toute matrice $\X\in\mathcal M_{n,p}(\R)$ de rang $r$ s'écrit
+		\[
+		\X=\sum_{s=1}^{r}\sigma_s\,v_s u_s\transp,\qquad \sigma_1\ge\dots\ge\sigma_r>0,
+		\]
+		où $(u_s)$ est orthonormée dans $\R^p$, $(v_s)$ orthonormée dans $\R^n$. De plus
+		$\X\transp\X u_s=\sigma_s^2u_s$ et $\X\X\transp v_s=\sigma_s^2 v_s$ :
+		\textbf{$\X\transp\X$ et $\X\X\transp$ ont les mêmes valeurs propres non nulles}, et
+		$\X u_s=\sigma_s v_s$, $\X\transp v_s=\sigma_s u_s$.
+	\end{outil}
+	
+	\begin{proposition}[Égalité des inerties et formules de transition]
+		\label{prop:transition}
+		$\lambda_{U_s}=\lambda_{V_s}=:\lambda'_s$ et
+		\[
+		\boxed{\;v_s=\frac{F_s}{\sqrt{\lambda'_s}},\qquad u_s=\frac{G_s}{\sqrt{\lambda'_s}}\;}
+		\]
+	\end{proposition}
+	\begin{proof}
+		Posons $\sigma_s=\sqrt{\lambda'_s}$. Par la SVD, $\X u_s=\sigma_sv_s$ donc
+		$F_s=\sigma_s v_s$, soit $v_s=F_s/\sqrt{\lambda'_s}$ (et $\norm{F_s}^2=\sigma_s^2=\lambda'_s$,
+		ce qui confirme que $v_s$ est bien unitaire). Symétriquement $\X\transp v_s=\sigma_su_s$ donne
+		$G_s=\sigma_su_s$, d'où $u_s=G_s/\sqrt{\lambda'_s}$. Enfin
+		$\lambda_{V_s}=v_s\transp\X\X\transp v_s=\sigma_s^2=\lambda_{U_s}$. \qedhere
+	\end{proof}
+	
+	\begin{proposition}[Transitions coordonnée par coordonnée]
+		\[
+		F_s(i)=\frac{1}{\sqrt{\lambda'_s}}\sum_{j=1}^p x_{ij}\,G_s(j),
+		\qquad
+		G_s(j)=\frac{1}{\sqrt{\lambda'_s}}\sum_{i=1}^n x_{ij}\,F_s(i).
+		\]
+	\end{proposition}
+	\begin{proof}
+		$F_s=\X u_s=\X\big(G_s/\sqrt{\lambda'_s}\big)$, ce qui donne la première ligne composante par
+		composante. De même $G_s=\X\transp v_s=\X\transp\big(F_s/\sqrt{\lambda'_s}\big)$. \qedhere
+	\end{proof}
+	
+	\begin{intuition}[ : pourquoi on lit les deux cartes ensemble]
+		Les formules de transition disent que \textbf{la position d'un individu est une moyenne
+			pondérée des positions des variables, et réciproquement} (à un facteur d'échelle
+		$1/\sqrt{\lambda'_s}$ près). Les deux représentations ne sont pas deux analyses parallèles :
+		ce sont deux projections d'un \emph{unique} objet (la SVD de $\X$). C'est ce qui légitime le
+		\textbf{biplot} et la règle d'interprétation : « un individu se situe du côté des variables
+		pour lesquelles il a des valeurs fortes ».
+	\end{intuition}
+	
+	\begin{intuition}[ : les facteurs $F_s$ et $G_s$]
+		$G_s=X^\top v_s$ : un vecteur de coordonnées des variables, et non un individu.
+		
+		$G_s\in\mathbb R^p$ a une entrée par variable :
+		\[
+		G_s(j)=\sum_i x_{ij}\,v_s(i)=\langle X_j,v_s\rangle .
+		\]
+		Ici $v_s\in\mathbb R^n$ est le vecteur unitaire de l'espace des variables, donc $v_s$ est
+		lui-même une variable synthétique, et $G_s(j)$ est la coordonnée de la variable $X_j$ le
+		long de celle-ci. C'est ce que signifie le facteur de $N_v$. Dans le cas normé, c'est une
+		corrélation : $G_s(j)=\sqrt{\lambda_s}\,u_{js}=\mathrm{Cor}(X_j,c_s)$ (Prop.~9.2), c'est-à-dire
+		les saturations (\emph{loadings}) lues sur le cercle des corrélations.
+		
+		\medskip
+		\textbf{Là où l'idée d'« individu originel » est juste.}
+		
+		$G_s$ vit dans $\mathbb R^p$, le même espace que les individus, et $G_s=\sigma_s u_s$ est
+		proportionnel à l'axe $u_s$. Un vecteur de $\mathbb R^p$ est un profil sur les $p$ variables,
+		donc $u_s$ peut se lire comme un individu archétypal : le profil le long duquel les individus
+		varient le plus. Le score d'un individu est alors « à quel point $I_i$ ressemble à ce
+		profil » :
+		\[
+		F_s(i)=\langle I_i,u_s\rangle .
+		\]
+		Le tableau est donc symétrique, les deux facteurs jouant des rôles opposés :
+		\begin{center}
+			\begin{tabular}{@{}llll@{}}
+				\toprule
+				& Vit dans & Une entrée par & Interprétation\\
+				\midrule
+				$F_s=Xu_s=\sigma_s v_s$ & $\mathbb R^n$ & individu & une \textbf{variable} synthétique (scores)\\
+				$G_s=X^\top v_s=\sigma_s u_s$ & $\mathbb R^p$ & variable & un \textbf{individu} synthétique (profil), dont les entrées sont les saturations\\
+				\bottomrule
+			\end{tabular}
+		\end{center}
+	\end{intuition}
+	
+	\begin{remarque}[Normalisations : la source classique d'erreurs]
+		Selon que l'on diagonalise $\Rc=\frac1n\X\transp\X$ ou $\X\transp\X$, les valeurs propres
+		diffèrent d'un facteur $n$ :
+		\[
+		\lambda_s=\frac{\lambda_{U_s}}{n}=\frac{\lambda_{V_s}}{n}.
+		\]
+		Si la réduction utilise la variance \emph{corrigée} (diviseur $n-1$), remplacer $n$ par $n-1$.
+		Les \emph{directions} $u_s$ et les parts d'inertie $\lambda_s/\sum\lambda_t$, elles, ne
+		changent jamais.
+	\end{remarque}
+	
+	%=====================================================================
+	\section{Choix du nombre d'axes}
+	%=====================================================================
+	
+	\begin{itemize}[leftmargin=*]
+		\item \textbf{Critère de Kaiser.} On ne retient que les axes tels que $\lambda_s>1$.
+		\emph{Justification :} en ACP normée, $\sum_s\lambda_s=p$, donc l'inertie moyenne par axe
+		vaut $1$. Un axe avec $\lambda_s<1$ résume moins d'information qu'une variable initiale
+		isolée : il ne « mérite » pas d'être gardé.
+		\item \textbf{Critère du coude (scree test).} Sur l'éboulis des valeurs propres, on repère le
+		décrochement puis la décroissance régulière ; on garde les axes \emph{avant} le coude.
+		\emph{Justification :} la partie linéaire décroissante ressemble à ce qu'on obtiendrait sur du
+		bruit ; le coude sépare signal et bruit.
+		\item \textbf{Pourcentage d'inertie cumulé.} On exige $\tau_K$ suffisamment grand
+		(souvent $60$--$70\%$). Attention : ce seuil doit être relativisé par $p$ (avec $p=50$,
+		$60\%$ sur 3 axes est excellent ; avec $p=3$, c'est médiocre).
+	\end{itemize}
+	
+	\begin{center}
+		\begin{tikzpicture}
+			\begin{axis}[
+				width=10cm,height=6cm,
+				xlabel={Numéro de composante $s$},
+				ylabel={Valeur propre $\lambda_s$},
+				xmin=0.5,xmax=5.5, ymin=0, ymax=3.2,
+				xtick={1,2,3,4,5},
+				grid=both, grid style={gray!20},
+				legend style={font=\small,at={(0.98,0.98)},anchor=north east}
+				]
+				\addplot[mark=o,thick,bleufonce] coordinates {(1,2.59)(2,1.88)(3,0.50)(4,0.03)(5,0.00)};
+				\addlegendentry{éboulis}
+				\addplot[dashed,red,thick,domain=0.5:5.5] {1};
+				\addlegendentry{seuil de Kaiser $\lambda=1$}
+				\node[Orange!80!black,font=\small] at (axis cs:2.9,1.6) {coude};
+				\draw[-{Latex[length=2mm]},Orange!80!black,thick] (axis cs:2.85,1.45)--(axis cs:2.6,0.9);
+			\end{axis}
+		\end{tikzpicture}\\
+		{\small Figure : éboulis des valeurs propres. Ici Kaiser et le coude concordent : on retient
+			$K=2$ axes, soit $(2.59+1.88)/5=89.4\%$ de l'inertie.}
+	\end{center}
+	
+	%=====================================================================
+	\section{Qualité de représentation et contributions}
+	%=====================================================================
+	
+	\subsection{Qualité de représentation ($\cos^2$)}
+	
+	\begin{definition}
+		\[
+		\mathrm{QLT}_s(I_i)=\frac{(OH_i^s)^2}{(OI_i)^2}=\cos^2(\theta),
+		\qquad
+		\mathrm{QLT}_s(X_j)=\frac{(OH_j^s)^2}{(OX_j)^2}=\cos^2(\theta)=\Cor(X_j,v_s)^2 .
+		\]
+		Pour les nuages entiers :
+		\[
+		\mathrm{QLT}_s(\NI)=\frac{\sum_i (OH_i^s)^2}{\sum_i (OI_i)^2},\qquad
+		\mathrm{QLT}_s(\Nv)=\frac{\sum_j (OH_j^s)^2}{\sum_j (OX_j)^2}.
+		\]
+	\end{definition}
+	
+	\begin{proposition}
+		Pour tout individu $I_i$ non confondu avec $O$ : $\displaystyle\sum_{s=1}^p \mathrm{QLT}_s(I_i)=1$,
+		et pour toute variable : $\displaystyle\sum_{s=1}^p\Cor(X_j,v_s)^2=1$.
+	\end{proposition}
+	\begin{proof}
+		$(u_s)_{s\le p}$ est une base orthonormée de $\R^p$, donc (Parseval)
+		$\norm{I_i}^2=\sum_s\scal{I_i}{u_s}^2=\sum_s (OH_i^s)^2$. On divise par $\norm{I_i}^2$.
+		Même argument dans $\R^n$ pour les variables, en utilisant $\norm{X_j^\star}=1$. \qedhere
+	\end{proof}
+	
+	\begin{intuition}[ : $\cos^2$, c'est un $R^2$]
+		$\mathrm{QLT}_s(I_i)$ est la fraction de la distance au centre de $I_i$ qui est \emph{restituée}
+		par l'axe $s$. Proche de $1$ : l'individu est presque dans l'axe, sa position sur la carte est
+		fiable. Proche de $0$ : \textbf{l'individu est "au-dessus" ou "en dessous" du plan} ; sa
+		position apparente sur la carte est un artefact de projection, il ne faut pas l'interpréter.
+		On cumule généralement les $\cos^2$ sur les deux axes du plan factoriel examiné.
+	\end{intuition}
+	
+	\begin{piege}
+		Un point proche de l'origine sur la carte a presque toujours un $\cos^2$ faible et un
+		$\norm{OI_i}$ faible : cela signifie « individu moyen sur ces axes », pas « individu
+		semblable aux autres points du centre ». Deux points au centre peuvent être très différents
+		dans $\R^p$.
+	\end{piege}
+	
+	\subsection{Contributions}
+	
+	\begin{definition}
+		\[
+		\mathrm{CTR}_s(I_i)=\frac{p_i\,(OH_i^s)^2}{\sum_{i'} p_{i'}(OH_{i'}^s)^2}
+		=\frac{p_i F_s(i)^2}{\lambda'_s},
+		\qquad
+		\mathrm{CTR}_s(X_j)=\frac{(OH_j^s)^2}{\sum_{k}(OH_k^s)^2}=\frac{u_{js}^2\lambda_s}{\lambda_s}=u_{js}^2 .
+		\]
+	\end{definition}
+	
+	\begin{proposition}
+		$\displaystyle\sum_{i=1}^n \mathrm{CTR}_s(I_i)=1$ et $\displaystyle\sum_{j=1}^p \mathrm{CTR}_s(X_j)=1$
+		pour tout $s$.
+	\end{proposition}
+	\begin{proof}
+		Immédiat pour les individus (le dénominateur est la somme des numérateurs). Pour les
+		variables : $\sum_j u_{js}^2=\norm{u_s}^2=1$. \qedhere
+	\end{proof}
+	
+	\begin{intuition}[ : $\cos^2$ vs contribution --- deux questions opposées]
+		\begin{center}
+			\begin{tabular}{@{}p{5.6cm}p{8.6cm}@{}}
+				\toprule
+				$\mathrm{QLT}_s$ ($\cos^2$) & « \emph{Est-ce que l'axe explique bien ce point ?} »\\
+				& $\rightarrow$ on lit \textbf{la carte dans le sens point $\to$ axe} : fiabilité de la lecture.\\[1mm]
+				$\mathrm{CTR}_s$ & « \emph{Est-ce que ce point a fabriqué cet axe ?} »\\
+				& $\rightarrow$ on lit \textbf{dans le sens axe $\to$ point} : qui donne son sens à l'axe.\\
+				\bottomrule
+			\end{tabular}
+		\end{center}
+		Règle pratique : on \textbf{nomme} un axe avec les individus/variables de forte
+		\textbf{contribution} (repère : $\mathrm{CTR}>1/n$, resp. $1/p$), et on n'\textbf{interprète}
+		la position que des points de fort $\cos^2$. Un individu de contribution très élevée
+		($>25\%$) est un point atypique qui « tire » l'axe à lui seul : à vérifier, voire à mettre en
+		individu supplémentaire.
+	\end{intuition}
+	
+	%=====================================================================
+	\section{Règles d'interprétation}
+	%=====================================================================
+	
+	\begin{enumerate}[leftmargin=*]
+		\item La projection de $\NI$ sur le plan $(u_k,u_\ell)$, $k\ne\ell$, est la \textbf{carte des
+			individus} ; celle de $\Nv$ sur $(v_k,v_\ell)$ est la \textbf{carte des variables} (cercle des
+		corrélations).
+		\item Un individu se situe \textbf{du côté des variables pour lesquelles il a des valeurs
+			fortes}, et du côté opposé pour les valeurs faibles.
+		\item Plus les valeurs d'un individu sont extrêmes pour une variable, plus il est
+		\textbf{éloigné de l'origine} suivant l'axe qui décrit le mieux cette variable.
+		\item Deux individus à une même extrémité d'un axe, loin de l'origine, \textbf{se ressemblent}.
+		\item Deux variables fortement corrélées positivement \textbf{pointent du même côté} ;
+		corrélées négativement, elles sont \textbf{opposées} ; non corrélées, elles sont
+		\textbf{orthogonales}.
+	\end{enumerate}
+	
+	\begin{piege}[ : la longueur des flèches compte]
+		Sur le cercle des corrélations, on ne lit l'angle entre deux variables \textbf{que si les deux
+			flèches sont proches du cercle unité}. Une variable courte est mal représentée dans le plan :
+		son angle apparent avec les autres n'a pas de sens.
+	\end{piege}
+	
+	\begin{center}
+		\begin{tikzpicture}[scale=2.1]
+			\draw[thick] (0,0) circle (1);
+			\draw[-{Latex[length=2mm]},gray] (-1.5,0)--(1.95,0) node[below,font=\scriptsize]{Dim 1};
+			\draw[-{Latex[length=2mm]},gray] (0,-1.4)--(0,1.5) node[left,font=\scriptsize]{Dim 2};
+			\draw[dashed,gray!60] (0,0) circle (0.5);
+			% groupe scientifique (haut)
+			\foreach \a/\lab in {115/MATH, 90/PHYS, 65/SVT}{
+				\draw[-{Latex[length=1.6mm]},red!80!black,thick] (0,0)--(\a:0.96);
+				\node[red!60!black,font=\scriptsize,above=0.4mm] at (\a:1.02) {\lab};
+			}
+			% groupe littéraire (droite)
+			\foreach \a/\lab in {20/HIST, 5/FRAN, -10/ARAB, -25/GEOG}{
+				\draw[-{Latex[length=1.6mm]},red!80!black,thick] (0,0)--(\a:0.95);
+				\node[red!60!black,font=\scriptsize,right=0.5mm] at (\a:1.0) {\lab};
+			}
+			% sport, mal représenté
+			\draw[-{Latex[length=1.6mm]},Orange!80!black,thick] (0,0)--(205:0.33);
+			\node[Orange!70!black,font=\scriptsize] at (205:0.46) {SPORT};
+		\end{tikzpicture}\\
+		{\small Figure : cercle des corrélations (données « notes des étudiants »). Deux blocs
+			orthogonaux --- scientifique vs littéraire --- et une variable SPORT courte, donc mal
+			représentée dans ce plan : son angle ne s'interprète pas.}
+	\end{center}
+	
+	%=====================================================================
+	\section{Exemples}
+	%=====================================================================
+	
+	\subsection{Exemple 1 (fil rouge du cours) : notes de 50 étudiants}
+	
+	On dispose de $n=50$ étudiants notés sur $p=8$ matières.
+	
+	\begin{center}
+		\begin{tabular}{@{}lcccccccc@{}}
+			\toprule
+			& MATH & PHY & SVT & HIST & GEO & ARAB & FRAN & SPORT\\
+			\midrule
+			$I_1$ & 9.5 & 8.5 & 9 & 15.5 & 16 & 14 & 17 & 15\\
+			$I_2$ & 11 & 11.5 & 10 & 9 & 12.5 & 13 & 10.5 & 13\\
+			$I_3$ & 14.5 & 14.5 & 16 & 16.5 & 14 & 14 & 13.5 & 15\\
+			$I_4$ & 15.5 & 14.5 & 13 & 12.5 & 10 & 13 & 11 & 16\\
+			$\vdots$ & & & & & & & & \\
+			$I_{50}$ & 16 & 14 & 15 & 8 & 9.5 & 7.5 & 10 & 16\\
+			\bottomrule
+		\end{tabular}
+	\end{center}
+	
+	\textbf{Lecture des résultats.} Les deux premiers axes retiennent ici environ $36\%$ sur le
+	deuxième seul. Le cercle des corrélations montre :
+	\begin{itemize}[nosep,leftmargin=*]
+		\item un bloc \{MATH, PHYS, SVT\} aligné sur \textbf{Dim 2} ;
+		\item un bloc \{HIST, GEO, ARAB, FRAN\} aligné sur \textbf{Dim 1} ;
+		\item ces deux blocs étant \emph{quasi orthogonaux} : être bon en sciences et être bon en
+		lettres sont deux dimensions \textbf{indépendantes} de la performance, pas les deux bouts d'un
+		même axe ;
+		\item SPORT, de flèche courte, n'est expliquée par aucun des deux axes.
+	\end{itemize}
+	Sur la carte des individus, on distingue alors naturellement quatre groupes (scientifiques,
+	littéraires, bons partout, faibles partout) --- les quatre quadrants du plan factoriel.
+	
+	\subsection{Exemple 2 : un cas entièrement calculable à la main}
+	
+	\begin{exemple}
+		Soit $n=4$, $p=2$, avec $p_i=1/4$ :
+		\[
+		X_1=(1,2,3,4)\transp,\qquad X_2=(2,1,4,3)\transp .
+		\]
+		
+		\textbf{(a) Centrage-réduction.} $\bar x_1=\bar x_2=2.5$ ;
+		$S_1^2=S_2^2=\frac14(2.25+0.25+0.25+2.25)=1.25$, donc $S_1=S_2=\sqrt{1.25}\approx1.1180$.
+		\[
+		\Z\approx\begin{pmatrix}-1.3416&-0.4472\\-0.4472&-1.3416\\0.4472&1.3416\\1.3416&0.4472\end{pmatrix}.
+		\]
+		
+		\textbf{(b) Corrélation.} $\Cov(X_1,X_2)=\frac14(0.75\times4)=0.75$, d'où
+		$r=0.75/1.25=0.6$ et
+		\[
+		\Rc=\begin{pmatrix}1&0.6\\0.6&1\end{pmatrix}.
+		\]
+		
+		\textbf{(c) Éléments propres.} Pour $\Rc=\begin{psmallmatrix}1&r\\r&1\end{psmallmatrix}$, on
+		résout $\det(\Rc-\lambda \Id)=(1-\lambda)^2-r^2=0$, soit $\lambda=1\pm r$ :
+		\[
+		\lambda_1=1.6,\quad u_1=\tfrac{1}{\sqrt2}\begin{pmatrix}1\\1\end{pmatrix};
+		\qquad
+		\lambda_2=0.4,\quad u_2=\tfrac{1}{\sqrt2}\begin{pmatrix}1\\-1\end{pmatrix}.
+		\]
+		Vérification : $\lambda_1+\lambda_2=2=p$ \checkmark (Proposition \ref{prop:part}).
+		Part d'inertie de l'axe 1 : $1.6/2=80\%$.
+		
+		\textbf{(d) Composantes principales.} $c_1=\Z u_1=\frac{1}{\sqrt2}(z_{\cdot1}+z_{\cdot2})$ et
+		$c_2=\frac{1}{\sqrt2}(z_{\cdot1}-z_{\cdot2})$ :
+		\[
+		c_1\approx(-1.2649,\,-1.2649,\,1.2649,\,1.2649)\transp,\qquad
+		c_2\approx(-0.6325,\,0.6325,\,-0.6325,\,0.6325)\transp .
+		\]
+		Vérifications : $\Var(c_1)=\frac14\cdot4\cdot1.2649^2=1.6=\lambda_1$ \checkmark ;
+		$\Var(c_2)=0.4=\lambda_2$ \checkmark ; $\Cov(c_1,c_2)=0$ \checkmark (Corollaire \ref{cor:cp}).
+		
+		\textbf{(e) Qualité de représentation.} Pour $I_1$ :
+		$\norm{OI_1}^2=1.3416^2+0.4472^2=1.8+0.2=2$, et $(OH_1^1)^2=c_1(1)^2=1.6$, donc
+		\[
+		\mathrm{QLT}_1(I_1)=\frac{1.6}{2}=0.8,\qquad \mathrm{QLT}_2(I_1)=\frac{0.4}{2}=0.2,
+		\qquad\text{somme}=1\ \checkmark
+		\]
+		
+		\textbf{(f) Contributions.} Par symétrie du jeu de données, chaque individu contribue
+		$\mathrm{CTR}_1(I_i)=\frac{0.25\times1.6}{1.6}=25\%$ à l'axe 1 : aucun point aberrant.
+		Pour les variables, $\mathrm{CTR}_1(X_j)=u_{j1}^2=1/2$ : les deux variables définissent l'axe
+		à parts égales --- c'est bien un « axe de taille ».
+		
+		\textbf{(g) Corrélations variables--composantes.}
+		$\Cor(X_j,c_1)=u_{j1}\sqrt{\lambda_1}=\frac{1}{\sqrt2}\sqrt{1.6}\approx0.894$, donc
+		$\cos^2=0.8$ pour chaque variable sur l'axe 1.
+	\end{exemple}
+	
+	\begin{proposition}[Formule utilisée en (g)]
+		Pour des données centrées-réduites, $\Cor(X_j,c_s)=\sqrt{\lambda_s}\,u_{js}$.
+	\end{proposition}
+	\begin{proof}
+		$\Cov(X_j^\star,c_s)=\Cov(X_j^\star,\Z u_s)=(\Rc u_s)_j=\lambda_s u_{js}$. Or
+		$\mathrm{sd}(X_j^\star)=1$ et $\mathrm{sd}(c_s)=\sqrt{\lambda_s}$ (Corollaire \ref{cor:cp}),
+		donc $\Cor=\lambda_su_{js}/\sqrt{\lambda_s}=\sqrt{\lambda_s}\,u_{js}$. \qedhere
+	\end{proof}
+	
+	\begin{center}
+		\begin{tikzpicture}[scale=1.25]
+			\draw[-{Latex[length=2mm]},gray] (-2.2,0)--(2.2,0) node[right,font=\small]{$X_1^\star$};
+			\draw[-{Latex[length=2mm]},gray] (0,-2.0)--(0,2.0) node[above,font=\small]{$X_2^\star$};
+			% points
+			\foreach \x/\y in {-1.3416/-0.4472,-0.4472/-1.3416,0.4472/1.3416,1.3416/0.4472}
+			\fill[bleufonce] (\x,\y) circle (1.8pt);
+			% axe 1
+			\draw[very thick,insearouge] (-1.7,-1.7)--(1.7,1.7) node[right,font=\small]{$u_1\ (\lambda_1=1.6)$};
+			% axe 2
+			\draw[thick,Green!50!black,dashed] (-1.2,1.2)--(1.2,-1.2) node[below right,font=\small]{$u_2\ (\lambda_2=0.4)$};
+			% projections
+			\foreach \x/\y in {-1.3416/-0.4472,-0.4472/-1.3416,0.4472/1.3416,1.3416/0.4472}{
+				\pgfmathsetmacro{\mx}{(\x+\y)/2}
+				\draw[Orange!85!black,very thick] (\x,\y)--(\mx,\mx);
+				\fill[Orange!85!black] (\mx,\mx) circle (1.4pt);
+			}
+			\node[font=\scriptsize,bleufonce] at (-1.65,-0.35) {$I_1$};
+			\node[font=\scriptsize,bleufonce] at (-0.72,-1.42) {$I_2$};
+			\node[font=\scriptsize,bleufonce] at (0.72,1.45) {$I_3$};
+			\node[font=\scriptsize,bleufonce] at (1.66,0.35) {$I_4$};
+		\end{tikzpicture}\\
+		{\small Figure : l'exemple 2 dans le plan centré-réduit. L'axe principal est la première
+			bissectrice ($r>0$), et les segments oranges sont les résidus orthogonaux minimisés.}
+	\end{center}
+	
+	\begin{intuition}[ : le cas $p=2$ comme boussole]
+		Pour $\Rc=\begin{psmallmatrix}1&r\\r&1\end{psmallmatrix}$, on a toujours
+		$\lambda_{1,2}=1\pm|r|$ et les axes sont les bissectrices. On y voit tout :
+		\begin{itemize}[nosep,leftmargin=*]
+			\item $r=0$ : $\lambda_1=\lambda_2=1$, aucune direction privilégiée, l'ACP ne sert à rien
+			(c'est exactement le cas $H_0$ de Bartlett) ;
+			\item $|r|\to1$ : $\lambda_1\to2$, $\lambda_2\to0$, le nuage est une droite, un seul axe suffit.
+		\end{itemize}
+		Généralisation utile : pour la matrice équicorrélée $\Rc=(1-r)\Id_p+r\,\un\un\transp$, on a
+		$\lambda_1=1+(p-1)r$ avec $u_1=\un/\sqrt p$ (axe « de taille », toutes les variables du même
+		côté), et $\lambda_2=\dots=\lambda_p=1-r$ (axes « de forme »). C'est le modèle mental de la
+		quasi-totalité des ACP réelles : un premier axe de niveau global, puis des axes de contraste.
+	\end{intuition}
+	
+	%=====================================================================
+	\appendix
+	\section{Annexe : mise en \oe uvre}
+	%=====================================================================
+	
+	\paragraph{En R (FactoMineR).}
+	\begin{verbatim}
+		library(FactoMineR); library(factoextra); library(psych)
+		cortest.bartlett(cor(don), n = nrow(don))   # test de Bartlett
+		KMO(cor(don))                               # indice KMO
+		res <- PCA(don, scale.unit = TRUE, ncp = 5, graph = FALSE)
+		res$eig                     # valeurs propres, % et % cumulé
+		res$ind$coord; res$ind$cos2; res$ind$contrib
+		res$var$coord; res$var$cos2; res$var$contrib
+		fviz_eig(res); fviz_pca_var(res); fviz_pca_biplot(res)
+	\end{verbatim}
+	
+	\paragraph{En Python.}
+	\begin{verbatim}
+		import numpy as np
+		from sklearn.preprocessing import StandardScaler
+		from sklearn.decomposition import PCA
+		Z    = StandardScaler().fit_transform(don)
+		acp  = PCA().fit(Z)
+		lam  = acp.explained_variance_          # valeurs propres (diviseur n-1)
+		tau  = acp.explained_variance_ratio_    # parts d'inertie
+		F    = acp.transform(Z)                 # composantes principales
+		cos2 = F**2 / (Z**2).sum(axis=1)[:, None]
+		ctr  = F**2 / (F**2).sum(axis=0)
+		corr = acp.components_.T * np.sqrt(lam) # corrélations variables-axes
+	\end{verbatim}
+	
+	\section{Annexe : checklist de lecture d'une ACP}
+	
+	\begin{enumerate}[leftmargin=*]
+		\item Bartlett significatif ? KMO $\ge0.6$ ? Sinon, ne pas poursuivre.
+		\item Nombre d'axes : Kaiser $\cap$ coude $\cap$ inertie cumulée.
+		\item Nommer chaque axe à partir des variables de forte \textbf{contribution} (et de leur signe).
+		\item Vérifier qu'aucun individu ne contribue excessivement (point atypique).
+		\item N'interpréter la position que des points de \textbf{$\cos^2$ cumulé} élevé.
+		\item Revenir aux données brutes pour valider toute interprétation d'axe.
+	\end{enumerate}
+	
+	%=====================================================================
+	\section*{Bibliographie}
+	\addcontentsline{toc}{section}{Bibliographie}
+	%=====================================================================
+	\begin{itemize}[leftmargin=*,nosep]
+		\item Saporta, G. (2006). \textit{Probabilités, analyse des données et statistique}. Technip.
+		\item Rakotomalala, R. (2020). \textit{Pratique des méthodes factorielles avec Python}, v1.0, Université Lyon 2.
+		\item Fischetti, A. (2018). \textit{Data Analysis with R}. Packt Publishing.
+		\item Lebart, Morineau, Piron. \textit{Statistique exploratoire multidimensionnelle}. Dunod.
+		\item Husson, Lê, Pagès (2016). \textit{Analyse de données avec R}. PUR.
+	\end{itemize}
+	
+	\vfill
+	\noindent\rule{\textwidth}{0.4pt}\\
+	{\small \textbf{À compléter dans ce brouillon :} AFC (\S suivant), méthodes de classification
+		(CAH, $k$-means), ACM. Structure réutilisable : définitions $\to$ théorème d'optimisation
+		$\to$ diagonalisation $\to$ aides à l'interprétation.}
+	
+\end{document}

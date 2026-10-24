@@ -1,0 +1,697 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+% ---------- macros ----------
+\newcommand{\E}{\mathbb E}
+\renewcommand{\P}{\mathbb P}
+\newcommand{\F}{\mathcal F}
+\newcommand{\Lg}{\mathcal L}
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Cov}{Cov}
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\spr}{spr}
+\let\Re\relax
+\DeclareMathOperator{\Re}{Re}
+\DeclareMathOperator{\eig}{eig}
+\newcommand{\lb}{\bar\lambda}
+\newcommand{\linf}{\lambda_\infty}
+\newcommand{\T}{^{\top}}
+\newcommand{\file}[1]{\texttt{#1}}
+\newcommand{\Sol}{\emph{Solutions}}
+\newcommand{\Der}{\emph{Derivations}}
+
+% numbered paragraphs "§n."
+\newcounter{para}
+\newcommand{\para}[1][]{\par\medskip\noindent\refstepcounter{para}%
+  \textbf{\S\thepara.\ifx\relax#1\relax\else\ #1.\fi}\ }
+\newcommand{\purpose}[1]{\noindent\emph{Purpose: #1}\par}
+\newcommand{\acquired}[1]{\par\medskip\noindent\emph{Acquired: #1}\par}
+
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+
+\title{The Monadology of the Contagion Model}
+\author{Amine Fidah}
+\date{October 17, 2026}
+
+\begin{document}
+\maketitle
+
+% =====================================================================
+\section*{Prologue: the destination}
+
+We only ever see returns of two assets, one per bar of length $\Delta$
+($30$ min $=1/48$ day). The model has a parameter vector $\theta$ and a hidden
+state, the jump intensities $(\lambda_1,\lambda_2)$. Estimation needs exactly one
+thing from the theory: a closed-form map
+\[
+\theta \;\longmapsto\; m(\theta) = \Big(\E[\Delta X_i],\ \Var(\Delta X_i),\
+\Cov(\Delta X_1,\Delta X_2),\ \Cov(\Delta X_{i,n+k},\Delta X_{j,n}),\ \dots\Big).
+\]
+Everything below builds this map, one step at a time:
+\begin{enumerate}
+  \item Book I: the model
+  \item Book II: the Markov state and stability
+  \item Book III: the generator (the engine)
+  \item Book IV: the stationary mean $\lb$ and covariance $C$ of the intensity
+  \item Book V: the jump covariance kernel $(\lb,Q,K)$
+  \item Book VI: jump counts per bar
+  \item Book VII: returns per bar
+  \item Book VIII: the assembled map $m(\theta)$
+\end{enumerate}
+References: \Sol{} means \file{hawkes\_solutions\_bivariate.pdf} (boxes B1--B11).
+\Der{} means \file{hawkes\_derivations.pdf} (Q1--Q14).
+
+% =====================================================================
+\section*{Book I. The model}
+\purpose{fix the objects, and say which are seen and which are hidden.}
+
+\para There are two assets, $i=1,2$. $X_{i,t}$ is the log-price. It is observed
+only at $t_n=n\Delta$. The data are the returns
+\[
+\Delta X_{i,n} := X_{i,(n+1)\Delta}-X_{i,n\Delta}.
+\]
+
+\para A return is a slow continuous motion plus rare discontinuous moves:
+\[
+dX_{i,t} = \mu_i\,dt + \sigma_i\,dW_{i,t} + Z_{i,t}\,dN_{i,t},
+\qquad dW_{1}\,dW_{2} = \rho\,dt.
+\]
+\begin{itemize}
+  \item $\mu_i$ is the drift.
+  \item $\sigma_i$ is the diffusive volatility; $\rho$ is the diffusive correlation.
+  \item $N_i$ counts the jumps of asset $i$, and $Z_i$ is the size of each jump.
+\end{itemize}
+
+\para Jump sizes $Z_{i,k}$ are i.i.d., independent across assets and independent
+of $(W,N)$. Only their moments will ever appear:
+\[
+M_{i,r} := \E[Z_i^r].
+\]
+
+\para Jump timing is governed by an intensity $\lambda_{i,t}$. It is the
+instantaneous jump risk of asset $i$:
+\[
+\P\big(N_i \text{ jumps in } [t,t+dt)\,\big|\,\F_t\big) = \lambda_{i,t}\,dt.
+\]
+
+\para If $\lambda$ were constant, $N$ would be Poisson: jumps would be memoryless
+and unrelated across time and across assets. Data contradict this in two ways.
+Large moves cluster in time, and a shock in one market raises the odds of shocks
+in the other. So $\lambda$ must react to jumps.
+
+\para The simplest reaction is linear. Each jump of $j$ raises $\lambda_i$ by
+$\beta_{ij}$, and the rise decays at rate $\alpha_i$ back toward a baseline
+$\lambda_{i,\infty}$:
+\[
+d\lambda_{i,t} = \alpha_i(\lambda_{i,\infty}-\lambda_{i,t})\,dt
++ \beta_{i1}\,dN_{1,t}+\beta_{i2}\,dN_{2,t}.
+\]
+
+\para In matrix form, with $A=\diag(\alpha_1,\alpha_2)$, $B=(\beta_{ij})$ and
+$\linf=(\lambda_{1,\infty},\lambda_{2,\infty})\T$:
+\[
+d\lambda = A(\linf-\lambda)\,dt + B\,dN.
+\]
+\begin{itemize}
+  \item The convention is row $=$ receiver, column $=$ sender. Column $j$ of $B$,
+        written $B_{\cdot j}$, is the footprint of a $j$-jump.
+  \item Contagion means off-diagonal $\beta_{ij}$.
+  \item One combination will govern everything: $Q := A-B$.
+\end{itemize}
+
+\para The parameters are
+$\theta=(\mu_i,\sigma_i,\rho,\lambda_{i,\infty},\alpha_i,\beta_{ij},\text{jump-size law})$.
+With Kou jumps, that is $19$ numbers.
+
+\para The central difficulty dictates the whole method: $\lambda$ is never
+observed, and $X$ is seen only on a grid. We cannot regress $d\lambda$ on $dN$.
+What we can do is predict averages of functions of returns as functions of
+$\theta$, then compare them with sample averages.
+
+\acquired{the objects. Seen: $\Delta X_{i,n}$. Hidden: $\lambda$, $N$, $Z$.}
+
+% =====================================================================
+\section*{Book II. The hidden intensity}
+\purpose{express $\lambda$ through the jump history, and deduce what the state
+must contain and when the system is stable.}
+
+\para The $\lambda$-equation is linear with a pure-jump driver. It solves like a
+linear ODE, using the integrating factor $e^{At}$. There is no Itô correction,
+because $\lambda$ has no Brownian part (\Sol{} B1):
+\[
+\lambda_t = \linf + e^{-At}(\lambda_0-\linf) + \int_0^t e^{-A(t-s)}B\,dN_s.
+\]
+Since $A$ is diagonal, componentwise this reads
+\[
+\lambda_{i,t} = \lambda_{i,\infty} + (\lambda_{i,0}-\lambda_{i,\infty})e^{-\alpha_i t}
++ \sum_j \beta_{ij}\sum_{T^{j}_k\le t} e^{-\alpha_i(t-T^j_k)}.
+\]
+
+\para Read the three terms. $\lambda_i$ is a baseline, plus a start that is being
+forgotten, plus a weighted count of past jumps. Own jumps carry weight
+$\beta_{ii}$ (self-excitation); the other asset's jumps carry weight $\beta_{ij}$
+(mutual excitation). Each fades at the receiver's rate $\alpha_i$.
+
+\para[Markov state] Restart \S10 from any $s<t$: the entire pre-$s$ past enters
+only through $\lambda_s$. Hence $Y_t=(X_1,X_2,\lambda_1,\lambda_2)$ is Markov. The
+returns alone are not, because $\lambda$ cannot be read off $X$.
+
+\emph{Consequence for the method:} every computation acts on functions of the
+full state $Y$. The hidden $\lambda$ is averaged out at the end over its
+stationary law (``conditioning down'').
+
+\para[Branching reading] One $j$-jump adds $\beta_{ij}e^{-\alpha_i u}$ to
+$\lambda_i$ a time $u$ later. Integrated over all time, this gives the expected
+number of $i$-jumps it directly triggers:
+\[
+\Gamma_{ij} := \int_0^\infty \beta_{ij}e^{-\alpha_i u}\,du = \frac{\beta_{ij}}{\alpha_i},
+\qquad \Gamma = A^{-1}B.
+\]
+
+\para Every jump is either an immigrant (driven by the baseline $\linf$) or a
+descendant of an earlier jump. Summing generations of rates (immigrants,
+children, grandchildren, \dots):
+\[
+\lb = \linf + \Gamma\linf + \Gamma^2\linf + \cdots
+\]
+This converges iff the spectral radius satisfies $\spr(\Gamma)<1$, and then
+$\lb=(I-\Gamma)^{-1}\linf$. Otherwise each jump begets at least one line of
+descendants on average, and the rate explodes.
+
+\para Simplify: $(I-A^{-1}B)^{-1}=(A^{-1}Q)^{-1}=Q^{-1}A$, so
+\[
+\lb = Q^{-1}A\linf.
+\]
+Moreover $\spr(A^{-1}B)<1$ holds iff every eigenvalue of $Q$ has positive real
+part ($Q$ is then a nonsingular M-matrix). This is the stability test used in code.
+
+\para[Rigor] Manipulating $\E[\lambda]$ looks circular, because it seems to
+presuppose finiteness. It is not circular if every step stays in $[0,\infty]$
+with nonnegative quantities (Tonelli and the compensator identity); finiteness
+then comes out as a conclusion. See \file{hawkes\_stationarity.pdf}.
+
+\para[Standing assumption] From here on, $\spr(\Gamma)<1$ and the process starts
+in its stationary law. All moments are therefore time-invariant.
+
+\acquired{$\lambda$ is a fading weighted count of past jumps; the state is
+$(X,\lambda)$; stability $\Leftrightarrow \Re\eig(Q)>0$; heuristically
+$\lb=Q^{-1}A\linf$.}
+
+% =====================================================================
+\section*{Book III. The engine}
+\purpose{build a machine that turns ``the expectation of a function of $Y$''
+into an ODE. Later books just feed it test functions.}
+
+\para We need $\E[g(Y_t)]$ for polynomials $g$, i.e.\ moments. Averaging over all
+paths is hopeless. Instead, track how the expectation changes in time. That is a
+deterministic quantity obeying an ODE, and the generator is the right-hand side
+of that ODE.
+
+\para[Definition] The generator is the expected instantaneous rate of change of
+$g$, starting from $y$. It is written $\Lg$ to avoid a clash with the matrix $A$
+(see \file{generators.pdf}):
+\[
+\Lg g(y) := \lim_{h\downarrow 0}\frac{\E[g(Y_h)\mid Y_0=y]-g(y)}{h}.
+\]
+
+\para Partition the interval $[0,h]$ by what happens in it. The contributions
+add at order $h$.
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+event & probability \\
+\midrule
+no jump & $1-(\lambda_1+\lambda_2)h$ \\
+one type-1 jump & $\lambda_1 h$ \\
+one type-2 jump & $\lambda_2 h$ \\
+two or more jumps & $o(h)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\para[No jump] The state moves continuously. A second-order Itô expansion, with
+$\E[dW]=0$ and $dW_i\,dW_k=\rho_{ik}\,dt$ ($\rho_{ii}=1$), gives
+\[
+\sum_i \mu_i\,\partial_{x_i}g
++ \tfrac12\sum_{i,k}\rho_{ik}\sigma_i\sigma_k\,\partial_{x_ix_k}g
++ \sum_i\alpha_i(\lambda_{i,\infty}-\lambda_i)\,\partial_{\lambda_i}g.
+\]
+There is no $\partial_{\lambda\lambda}$ term, because $\lambda$ has no Brownian part.
+
+\para[A type-$j$ jump] Two things happen at once: $x_j\to x_j+Z_j$, and
+$\lambda\to\lambda+B_{\cdot j}$. Its contribution is rate $\times$ expected change:
+\[
+\lambda_j\,\E_{Z_j}\big[g(x+Z_je_j,\ \lambda+B_{\cdot j})-g(x,\lambda)\big].
+\]
+
+\para The generator $\Lg g$ is the sum of \S21 and \S22 over $j=1,2$
+(\Sol{} B2, \Der{} Prop.~1).
+
+\para[The engine (Dynkin)] $\Lg g$ is exactly the drift of $g(Y)$, so
+$g(Y_t)-g(Y_0)-\int_0^t \Lg g(Y_s)\,ds$ is a martingale. For polynomial $g$ under
+stability it is a true martingale. Taking expectations:
+\[
+\frac{d}{du}\E[g(Y_u)] = \E[\Lg g(Y_u)],
+\qquad
+\frac{d}{du}\E[g(Y_{t+u})\mid\F_t] = \E[\Lg g(Y_{t+u})\mid\F_t].
+\]
+
+\para[Two uses]
+\begin{itemize}
+  \item[(a)] \emph{Stationarity:} the left side is $0$, so $\E[\Lg g]=0$. This is
+        an algebraic equation for stationary moments.
+  \item[(b)] \emph{Conditional version:} an ODE in $u$. This gives forecasts,
+        i.e.\ memory.
+\end{itemize}
+
+\para[Closure: why linear Hawkes is solvable] If $g$ is a polynomial of degree
+$k$ in $(x,\lambda)$, then so is $\Lg g$:
+\begin{itemize}
+  \item the drift and diffusion terms lower or keep the degree;
+  \item the jump finite difference has degree $\le k-1$, and multiplying by
+        $\lambda_j$ brings it back to $\le k$.
+\end{itemize}
+So moments of order $k$ obey linear equations involving only moments of order
+$\le k$. The system is triangular and can be solved one order at a time. A
+nonlinear intensity would break this.
+
+\acquired{$\Lg$; $\E[\Lg g]=0$ at stationarity; forecasts via the conditional
+ODE; closure.}
+
+% =====================================================================
+\section*{Book IV. The intensity at rest}
+\purpose{compute $\lb=\E[\lambda]$ and $C=\Cov(\lambda)$. They come first because
+every return moment will be built from them.}
+
+\para Take the test function $g=\lambda_k$. Only $\partial g/\partial\lambda_k=1$
+is nonzero, and a type-$j$ jump changes $\lambda_k$ by $\beta_{kj}$, with no $Z$
+involved:
+\[
+\Lg\lambda_k = \alpha_k(\lambda_{k,\infty}-\lambda_k)+\sum_j\beta_{kj}\lambda_j
+\quad\Longleftrightarrow\quad
+\Lg\lambda = A\linf - Q\lambda.
+\]
+
+\para[Proposition (mean)] Setting $\E[\Lg\lambda]=0$:
+\[
+Q\lb = A\linf \;\Longrightarrow\; \boxed{\lb = Q^{-1}A\linf}
+\]
+This is the branching heuristic of \S15, now confirmed by the engine. As a flow
+balance: decay outflow $A\lb$ $=$ baseline inflow $A\linf$ $+$ kick inflow $B\lb$.
+
+\para Take $g=\lambda_k\lambda_l$ for second moments. Its derivative is
+$\partial g/\partial\lambda_i=\delta_{ik}\lambda_l+\delta_{il}\lambda_k$.
+\begin{itemize}
+  \item Smooth part:
+        $\alpha_k(\lambda_{k,\infty}-\lambda_k)\lambda_l+\alpha_l(\lambda_{l,\infty}-\lambda_l)\lambda_k$.
+  \item A type-$j$ jump changes the product by
+        $(\lambda_k+\beta_{kj})(\lambda_l+\beta_{lj})-\lambda_k\lambda_l
+        =\beta_{kj}\lambda_l+\beta_{lj}\lambda_k+\beta_{kj}\beta_{lj}$,
+        multiplied by the rate $\lambda_j$.
+\end{itemize}
+
+\para Take expectations, set the result to $0$, and write $\Sigma=\E[\lambda\lambda\T]$:
+\[
+\alpha_k\lambda_{k,\infty}\lb_l+\alpha_l\lambda_{l,\infty}\lb_k
+-(\alpha_k+\alpha_l)\Sigma_{kl}
++\sum_j\beta_{kj}\Sigma_{jl}+\sum_j\beta_{lj}\Sigma_{jk}
++\sum_j\beta_{kj}\beta_{lj}\lb_j=0.
+\]
+
+\para[Key step: recognize each sum as a matrix entry]
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+scalar term & matrix entry \\
+\midrule
+$(\alpha_k+\alpha_l)\Sigma_{kl}$ & $(A\Sigma+\Sigma A)_{kl}$ \\
+$\sum_j\beta_{kj}\Sigma_{jl}$ & $(B\Sigma)_{kl}$ \\
+$\sum_j\beta_{lj}\Sigma_{jk}$ & $(\Sigma B\T)_{kl}$, since $\Sigma$ is symmetric \\
+$\sum_j\beta_{kj}\beta_{lj}\lb_j$ & $(B\diag(\lb)B\T)_{kl}$ \\
+$\alpha_k\lambda_{k,\infty}\lb_l$ and $\alpha_l\lambda_{l,\infty}\lb_k$
+  & $(A\linf\lb\T)_{kl}$ and $(\lb\linf\T A)_{kl}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+Since $-A\Sigma+B\Sigma=-Q\Sigma$ and $-\Sigma A+\Sigma B\T=-\Sigma Q\T$, this gives
+\[
+Q\Sigma+\Sigma Q\T = A\linf\lb\T+\lb\linf\T A + B\,\diag(\lb)B\T.
+\]
+
+\para[Remove the mean] By \S28, $A\linf=Q\lb$, so the first two terms on the
+right become $Q\lb\lb\T+\lb\lb\T Q\T$. Move them to the left and set
+$C:=\Sigma-\lb\lb\T$.
+
+\textbf{Proposition (Lyapunov).}
+\[
+\boxed{\,QC+CQ\T = B\,\diag(\lb)\,B\T\,}
+\]
+
+\para[Reading] This is Ornstein--Uhlenbeck logic: variance $=$ injected noise
+$\div$ ($2\times$ reversion speed).
+\begin{itemize}
+  \item \emph{Injection:} a $j$-jump kicks $\lambda$ by $B_{\cdot j}$, at rate
+        $\lb_j$. Summing over $j$ gives $B\diag(\lb)B\T$.
+  \item \emph{Dissipation:} reversion at the matrix rate $Q$, acting on both
+        sides of $C$.
+  \item \emph{Scalar check:} $2(\alpha-\beta)\Var\lambda=\beta^2\lb$.
+\end{itemize}
+
+\para[Solvability] The map $C\mapsto QC+CQ\T$ has eigenvalues $q_a+q_b$ (sums of
+eigenvalues of $Q$). Under stability their real parts are positive, so the
+solution is unique and $C$ is positive semi-definite.
+\begin{itemize}
+  \item In code: \texttt{solve\_continuous\_lyapunov(Q, B @ diag(lb) @ B.T)}.
+  \item Check: the one-way case $\beta_{12}=0$ reproduces the paper's $\eta$'s
+        (\Sol{} B5).
+\end{itemize}
+
+\acquired{$\lb$ and $C$, the one-time law of $\lambda$ to second order.}
+
+% =====================================================================
+\section*{Book V. Two times: memory and the kick}
+\purpose{returns in different bars are linked, because $\lambda$ persists and
+because a jump raises future $\lambda$. We need two-time objects. The endpoint is
+the covariance kernel of the jumps, $\Cov(dN_s,dN_u\T)$.}
+
+\para[Why jumps rather than $\lambda$] A bar's return is built from the $dN$'s
+inside that bar (\S50). So covariances of returns across bars will be double
+integrals of $\Cov(dN_s,dN_u\T)$. This kernel is the target of Book V.
+
+\para[Memory] Apply the conditional engine (\S25b) to $g=\lambda$. Let
+$f(s):=\E[\lambda_{t+s}\mid\F_t]$. Using $A\linf=Q\lb$:
+\[
+f' = A\linf-Qf = -Q(f-\lb)
+\;\Longrightarrow\;
+\boxed{\E[\lambda_{t+s}\mid\F_t]=\lb+e^{-Qs}(\lambda_t-\lb)}
+\]
+Deviations of jump risk are forecast to decay at the matrix rate $Q$; its
+eigenvalues are the decay rates.
+
+\para[Step 1 toward the kernel] Fix $s>u$. Given $\F_{s-}$, a jump at $s$ has
+probability $\lambda_s\,ds$. By the tower property,
+\[
+\E[dN_s\,dN_u\T] = \E[\lambda_s\,dN_u\T]\,ds.
+\]
+
+\para[Step 2] Forecast $\lambda_s$ from $u^+$, the instant just after $u$, whose
+information includes whether a jump occurred at $u$. Use \S36:
+\[
+\E[\lambda_s\,dN_u\T]
+= \E\big[(\lb+e^{-Q(s-u)}(\lambda_{u^+}-\lb))\,dN_u\T\big]
+= \lb\lb\T du + e^{-Q(s-u)}\,\Cov(\lambda_{u^+},dN_u\T).
+\]
+Subtracting $\E[dN_s]\,\E[dN_u]\T=\lb\lb\T\,ds\,du$:
+\[
+\Cov(dN_s,dN_u\T) = e^{-Q(s-u)}\,\Cov(\lambda_{u^+},dN_u\T)\,ds.
+\]
+Everything now hinges on a single instantaneous object.
+
+\para[Lemma (kick)]
+\[
+\boxed{\Cov(\lambda_{u^+},dN_u\T)=K\,du,\qquad K:=C+B\,\diag(\lb)}
+\]
+\begin{proof}
+Write $\lambda_{u^+}=\lambda_u+B\,dN_u$, where $\lambda_u$ is the value just before $u$.
+\begin{itemize}
+  \item[(a)] $\lambda_u$ is known just before $u$, so
+        $\E[\lambda_u\,dN_u\T]=\E[\lambda_u\lambda_u\T]\,du$. Hence
+        $\Cov(\lambda_u,dN_u\T)=C\,du$.
+  \item[(b)] Jumps of different assets never coincide, and $dN_i^2=dN_i$. So
+        $dN_u\,dN_u\T=\diag(dN_u)$, and $\E[B\,dN_u\,dN_u\T]=B\diag(\lb)\,du$.
+        The mean product is $O(du^2)$ and drops.
+\end{itemize}
+Adding (a) and (b) gives $K\,du$.
+\end{proof}
+
+\para[Reading] Why does a $j$-jump now predict $i$-jumps later? There are two reasons:
+\begin{itemize}
+  \item $\mathbf{C}$: jumps happen when $\lambda$ is high, and high $\lambda$
+        persists. This would hold even for an exogenous intensity (a Cox process).
+  \item $\mathbf{B\,\diag(\lb)}$: the jump itself raises $\lambda$. This is the
+        excitation mechanism proper. Entrywise, $K_{ij}=C_{ij}+\beta_{ij}\lb_j$.
+\end{itemize}
+The second term is the one missing from \file{gmm\_bivariate-2.pdf}.
+
+\para[Equal times] $\Cov(dN_u,dN_u\T)=\diag(\lb)\,du$: a jump covaries only with itself.
+
+\para[Theorem (jump covariance kernel)] The third line follows from the second
+by transposition.
+\[
+\Cov(dN_s,dN_u\T)=
+\begin{cases}
+\diag(\lb)\,du, & s=u,\\[2pt]
+e^{-Q(s-u)}K\;ds\,du, & s>u,\\[2pt]
+\big(e^{-Q(u-s)}K\big)^{\!\top} ds\,du, & s<u.
+\end{cases}
+\]
+The entire second-order structure of the jumps rests on three ingredients:
+$\lb$ (the Poisson part), $Q$ (decay) and $K$ (amplitude).
+
+\para[Directionality] Neither $K$ nor $e^{-Q\tau}$ is symmetric. So ``$j$ now
+predicts $i$ later'' differs from ``$i$ now predicts $j$ later''. This asymmetry
+is what will separate $\beta_{12}$ from $\beta_{21}$.
+
+\acquired{the kernel $(\lb,Q,K)$.}
+
+% =====================================================================
+\section*{Book VI. From instants to bars}
+\purpose{the data come in bars. Integrate the kernel over bars to get the exact
+second-order law of the counts $N_{i,n}$.}
+
+\para The count vector in bar $n$ is $N_n:=\int_{\text{bar } n} dN_s$. By
+stationarity we may take bar $n=[0,\Delta]$ and bar $n+k=[k\Delta,(k+1)\Delta]$.
+
+\para[Mean] $\E[N_n]=\lb\Delta$.
+
+\para[Same bar] Split the square $[0,\Delta]^2$ into the diagonal $s=u$, the
+region $s>u$, and the region $s<u$, then apply \S42:
+\[
+\Cov(N_n,N_n\T) = \diag(\lb)\Delta + \underbrace{\Psi K+(\Psi K)\T}_{=:V},
+\qquad \Psi:=\int_0^\Delta\!\!\int_0^s e^{-Q(s-u)}\,du\,ds.
+\]
+Compute $\Psi$ in two steps:
+\begin{itemize}
+  \item Inner integral, with $v=s-u$: $\int_0^s e^{-Qv}\,dv=Q^{-1}(I-e^{-Qs})$.
+  \item Outer integral:
+  \[
+  \Psi = Q^{-1}\big[\Delta I-Q^{-1}(I-e^{-Q\Delta})\big].
+  \]
+\end{itemize}
+$V$ is the excess of the count covariance over a Poisson process.
+
+\para[Different bars ($k\ge1$)] Every $s$ in the later bar exceeds every $u$ in
+the earlier bar, so only the second line of \S42 enters. Functions of $Q$
+commute, so $e^{-Q(s-u)}=e^{-Qs}e^{Qu}$ and the double integral factorizes:
+\[
+\Cov(N_{n+k},N_n\T)=\Big[\int_{k\Delta}^{(k+1)\Delta}\!e^{-Qs}\,ds\Big]
+\Big[\int_0^\Delta\! e^{Qu}\,du\Big]K.
+\]
+The two factors are $Q^{-1}e^{-Qk\Delta}(I-e^{-Q\Delta})$ and $Q^{-1}(e^{Q\Delta}-I)$. Hence
+\[
+\boxed{G_k:=\Cov(N_{n+k},N_n\T)=e^{-Qk\Delta}HK},
+\]
+\[
+H:=Q^{-2}(I-e^{-Q\Delta})(e^{Q\Delta}-I)=2Q^{-2}\big(\cosh(Q\Delta)-I\big).
+\]
+
+\para[Reading]
+\begin{itemize}
+  \item $G_k=e^{-Qk\Delta}\times$ a fixed matrix. Bar-to-bar count covariances
+        decay geometrically in $k$, at rates given by the eigenvalues of $Q$.
+  \item $[G_k]_{ij}$ is the covariance of $i$ later with $j$ earlier. It is large
+        when there is $j\to i$ contagion.
+  \item The $\cosh$ is where the paper's hyperbolic closed forms come from.
+\end{itemize}
+
+\para[Exactness and checks] Nothing was expanded: these formulas hold for any
+$\Delta$. As a small-$\Delta$ check, $\Psi\approx\frac12\Delta^2 I$ and
+$H\approx\Delta^2 I$, which give
+\[
+V_{ij}\approx\Delta^2\big[C_{ij}+\tfrac12(\beta_{ij}\lb_j+\beta_{ji}\lb_i)\big],
+\qquad G_k\approx\Delta^2e^{-Qk\Delta}K.
+\]
+These are exactly \Sol{} B8, B9 and B11. They also matched a direct simulation of
+the bivariate process.
+
+\acquired{$\E[N_n]$, $\Cov(N_n)$ and $\Cov(N_{n+k},N_n)$ in closed form.}
+
+% =====================================================================
+\section*{Book VII. From counts to returns}
+\purpose{put back the jump sizes and the diffusion.}
+
+\para[Decomposition] Write $\Delta X_{i,n}=D_{i,n}+S_{i,n}$:
+\begin{itemize}
+  \item The diffusion part $D_{i,n}=\mu_i\Delta+\sigma_i\,\Delta W_{i,n}$ is
+        Gaussian, independent of all jumps, independent across bars, and has
+        $\Cov(D_1,D_2)=\rho\sigma_1\sigma_2\Delta$.
+  \item The jump part is $S_{i,n}=\sum_{k=1}^{N_{i,n}} Z_{i,k}$.
+\end{itemize}
+
+\para[Principle: condition on the counts] Given all counts, the $S$'s are sums
+of independent jump sizes:
+\begin{itemize}
+  \item $\E[S_i\mid N]=M_{i,1}N_i$;
+  \item $\Var(S_i\mid N)=(M_{i,2}-M_{i,1}^2)N_i$;
+  \item conditionally, they are uncorrelated across assets and across bars, since
+        different jumps have different sizes.
+\end{itemize}
+Then apply the law of total covariance:
+\[
+\Cov(S,S')=\E[\Cov(S,S'\mid N)]+\Cov(\E[S\mid N],\E[S'\mid N]).
+\]
+
+\para[Mean]
+\[
+\E[\Delta X_i]=(\mu_i+M_{i,1}\lb_i)\Delta.
+\]
+
+\para[Variance] Use \S51 with $\Var(N_i)=\lb_i\Delta+V_{ii}$ from \S46:
+\[
+\Var(S_i)=\lb_i\Delta(M_{i,2}-M_{i,1}^2)+M_{i,1}^2(\lb_i\Delta+V_{ii})
+= M_{i,2}\lb_i\Delta+M_{i,1}^2V_{ii}.
+\]
+Adding the diffusion gives a plain jump-diffusion term plus a clustering excess:
+\[
+\Var(\Delta X_i)=\underbrace{(\sigma_i^2+M_{i,2}\lb_i)\Delta}_{\text{plain jump-diffusion}}
++\underbrace{M_{i,1}^2V_{ii}}_{\text{clustering excess}}.
+\]
+
+\para[Contemporaneous covariance] The first term of the law of total covariance
+vanishes, because the two assets have different jumps. The diagonal
+$\diag(\lb)\Delta$ has no off-diagonal entry. What is left:
+\[
+\Cov(\Delta X_1,\Delta X_2)=\rho\sigma_1\sigma_2\Delta+M_{1,1}M_{2,1}V_{12}.
+\]
+
+\para[Lagged covariances] $D$ is independent across bars, so only the jumps contribute:
+\[
+\Cov(\Delta X_{i,n+k},\Delta X_{j,n})=M_{i,1}M_{j,1}[G_k]_{ij}.
+\]
+
+\para[The weakness] In \S53--\S55, $B$ enters only multiplied by products of
+first jump moments. If jumps are symmetric, $M_1\approx0$, and contagion is
+invisible in the levels of returns. Signs cancel; sizes do not. So we turn to
+squared returns.
+
+\para[Squared returns when $M_1=0$] Expand $\Delta X^2=D^2+2DS+S^2$ and compare
+bar $n+k$ with bar $n$:
+\begin{itemize}
+  \item $D^2$ is independent of everything in the other bar, so it contributes nothing.
+  \item $2DS$ has conditional mean $2D\cdot M_1N=0$ given everything else, so it
+        contributes nothing.
+  \item $\E[S^2\mid N]=M_2N$, because the cross terms $Z_kZ_l$ have mean zero.
+\end{itemize}
+Therefore, exactly,
+\[
+\Cov(\Delta X^2_{i,n+k},\Delta X^2_{j,n})=M_{i,2}M_{j,2}[G_k]_{ij}.
+\]
+Demeaning $\Delta X$ before squaring changes nothing: it only shifts the constant
+inside $D$.
+
+\para[When $M_1\neq0$] Now $\E[S^2\mid N]=M_2N+M_1^2N(N-1)$. The extra term needs
+third- and fourth-order count moments. It vanishes when a bar holds at most one
+jump, so \S57 holds at leading order. In simulation the bias was 10--20\% at
+$\lb\Delta\approx0.3$, shrinking as $\lb\Delta$ falls.
+
+\para[Higher own moments, leading order]
+\begin{itemize}
+  \item In a short bar, $S$ behaves like a compound-Poisson increment, with
+        cumulants $\kappa_r(S)\approx\lb M_r\Delta$.
+  \item $D$ is Gaussian, so $\kappa_r(D)=0$ for $r\ge3$.
+  \item Central moments in terms of cumulants: the third is $\kappa_3$, the
+        fourth is $\kappa_4+3\kappa_2^2$.
+\end{itemize}
+Hence
+\[
+\E[(\Delta X_i-\E)^3]\approx\lb_iM_{i,3}\Delta,
+\qquad
+\E[(\Delta X_i-\E)^4]\approx\lb_iM_{i,4}\Delta+3\,\Var(\Delta X_i)^2.
+\]
+The $\Delta^2$ corrections are in \Der{} Q8. Exact versions would need
+third-order count moments, which \S26 provides with cubic $g$; they are not
+needed here.
+
+\para[Jump-size moments for Kou] With probability $p$, $Z=-E_1$ where
+$E_1\sim\mathrm{Exp}(\gamma_1)$; with probability $1-p$, $Z=+E_2$ where
+$E_2\sim\mathrm{Exp}(\gamma_2)$. Since $\E[E^r]=r!/\gamma^r$:
+\[
+M_{i,r}=(-1)^r\frac{r!\,p_i}{\gamma_{i,1}^r}+\frac{r!\,(1-p_i)}{\gamma_{i,2}^r}.
+\]
+In particular $M_1=-p/\gamma_1+(1-p)/\gamma_2$. Symmetric jumps ($p=\frac12$,
+$\gamma_1=\gamma_2$) give $M_1=0$, which is the case of \S56.
+
+\acquired{every return moment, in terms of $(\lb,V,G_k)$ and the jump-size moments.}
+
+% =====================================================================
+\section*{Book VIII. The map assembled}
+
+\para[Theorem (moment map)] For $\theta$ in the stability region, each of the
+following is a closed-form function of $\theta$.
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lll}
+\toprule
+moment & formula & status \\
+\midrule
+mean & $(\mu_i+M_{i,1}\lb_i)\Delta$ & exact \\
+variance & $(\sigma_i^2+M_{i,2}\lb_i)\Delta+M_{i,1}^2V_{ii}$ & exact \\
+contemporaneous cov & $\rho\sigma_1\sigma_2\Delta+M_{1,1}M_{2,1}V_{12}$ & exact \\
+lagged cov, levels & $M_{i,1}M_{j,1}[G_k]_{ij}$ & exact \\
+lagged cov, squares & $M_{i,2}M_{j,2}[G_k]_{ij}$ & exact if $M_1=0$, else leading order \\
+3rd / 4th central & $\lb_iM_{i,3}\Delta$ and $\lb_iM_{i,4}\Delta+3\Var^2$ & leading order \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\para[Recipe for one $\theta$, in code order]
+\begin{enumerate}
+  \item $Q=A-B$; check stability ($\Re\eig(Q)>0$).
+  \item $\lb=Q^{-1}A\linf$.
+  \item $C$ from the Lyapunov equation.
+  \item $K=C+B\diag(\lb)$.
+  \item $\Psi$ and $H$ via \texttt{expm}.
+  \item $V$ and $G_k$.
+  \item Jump-size moments $M_{i,r}$.
+  \item Assemble $m(\theta)$.
+\end{enumerate}
+
+\para[What each moment sees]
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{ll}
+\toprule
+moment & pins down \\
+\midrule
+means & $\mu_i$ \\
+variances & $\sigma_i^2$ versus jump variance $M_{i,2}\lb_i$ \\
+contemporaneous covariance & $\rho$ \\
+3rd and 4th central moments & jump shape $(p,\gamma_1,\gamma_2)$ versus frequency $\lb$ \\
+decay of lagged covariances in $k$ & eigenvalues of $Q$ \\
+level of lagged covariances & $K$ \\
+asymmetry $[G_k]_{ij}$ vs $[G_k]_{ji}$ & $\beta_{12}$ versus $\beta_{21}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\para[The one idea underneath] All second-order structure of returns is the jump
+kernel $(\lb,Q,K)$ integrated over bars and multiplied by jump-size moments.
+Nothing in Books IV--VII used $m=2$: for $m$ assets the same formulas hold with
+$m\times m$ matrices.
+
+\para[Where this leads] The theory ends with the map $\theta\mapsto m(\theta)$.
+GMM, set aside here, inverts it: it finds the $\theta$ whose predicted moments
+best match the sample moments.
+
+\end{document}
