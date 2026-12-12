@@ -1,0 +1,3 @@
+*.tex linguist-documentation
+LaTex/** linguist-documentation
+CPP/web/hawkes.js linguist-generated
