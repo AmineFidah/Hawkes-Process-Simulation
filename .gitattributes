@@ -1,3 +1,7 @@
-*.tex linguist-documentation
+# Keep write-ups and web pages out of GitHub's language statistics,
+# so the bar shows the C++ simulator.
 LaTex/** linguist-documentation
+*.html linguist-documentation
+*.tex linguist-documentation
+# Emscripten output, not hand-written
 CPP/web/hawkes.js linguist-generated
